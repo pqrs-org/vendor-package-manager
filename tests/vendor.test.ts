@@ -124,11 +124,12 @@ test("fetches in parallel, shares identical cache entries, and copies in catalog
 test("reports each package's Git transfer progress across stderr chunks", async (t) => {
   const f = fixture(t);
   const updates: [string, number][] = [];
-  const command: Command = (tool, args, onStderr) => {
+  const command: Command = (tool, args, options) => {
     if (tool === "git" && args.includes("fetch")) {
       assert(args.includes("--progress"));
-      onStderr?.("remote: Counting objects: 50% (5/10)\rReceiving obj");
-      onStderr?.("ects:  25% (5/20)\rReceiving objects: 75% (15/20)\r");
+      assert.equal(options?.timeoutMs, 120_000);
+      options?.onStderr?.("remote: Counting objects: 50% (5/10)\rReceiving obj");
+      options?.onStderr?.("ects:  25% (5/20)\rReceiving objects: 75% (15/20)\r");
     }
     return f.command(tool, args);
   };
@@ -159,6 +160,116 @@ test("rejects packages and dependencies missing from the catalog before copying"
   assert.equal(fs.existsSync(f.output), false);
 });
 
+test("rejects absolute and parent-relative file mappings before fetching", async (t) => {
+  const f = fixture(t);
+  const invalid = [
+    ["/include", "./"],
+    ["include", "/"],
+    ["include", "/include"],
+    ["../../../include", "./"],
+    ["include", "../../.."],
+    ["include/../include", "./"],
+    ["include", "lib/../include"],
+  ];
+
+  for (const [source, destination] of invalid) {
+    await assert.rejects(
+      () => refreshVendor({ child: { ...catalog.child, files: { [source]: destination } } }, f.output, ["child"], f),
+      /Invalid files (source|destination) path/,
+    );
+  }
+  assert.equal(f.calls.length, 0);
+  assert.equal(fs.existsSync(f.output), false);
+});
+
+test("rejects files arrays and non-string destination values before fetching", async (t) => {
+  const f = fixture(t);
+  for (const [input, expected] of [
+    ['[["include", "./"]]', /files must be an object/],
+    ['{"include": 1}', /Invalid files destination path/],
+  ] as const) {
+    const entries = { child: { ...catalog.child, files: JSON.parse(input) } };
+    await assert.rejects(() => refreshVendor(entries, f.output, ["child"], f), expected);
+  }
+  assert.equal(f.calls.length, 0);
+});
+
+test("copies into ./ by basename and merges an explicit directory at its exact destination", async (t) => {
+  const f = fixture(t);
+  const entries: PackageCatalog = {
+    parent: { ...catalog.parent, files: { "./include/": "./" } },
+    child: { ...catalog.child, files: { "include/lib": "include/lib" } },
+  };
+  const command: Command = (tool, args) => {
+    if (tool === "tar") {
+      const directory = path.join(args[3], "include/lib");
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, args[1].includes("/child/") ? "child.hpp" : "parent.hpp"), "content");
+      return "";
+    }
+    return f.command(tool, args);
+  };
+
+  await refreshVendor(entries, f.output, ["parent"], { ...f, command });
+  assert.deepEqual(fs.readdirSync(path.join(f.output, "include/lib")).sort(), ["child.hpp", "parent.hpp"]);
+});
+
+test("rejects symlinks encountered while merging directories or resolving a destination", async (t) => {
+  const f = fixture(t);
+  const command: Command = (tool, args) => {
+    if (tool === "tar" && args[1].includes("/parent/")) {
+      const directory = path.join(args[3], "include");
+      fs.mkdirSync(path.join(directory, "actual"), { recursive: true });
+      fs.symlinkSync("actual", path.join(directory, "link"));
+      return "";
+    }
+    if (tool === "tar") {
+      const directory = path.join(args[3], "include/link");
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, "child.hpp"), "content");
+      return "";
+    }
+    return f.command(tool, args);
+  };
+
+  await assert.rejects(
+    () => refreshVendor(catalog, f.output, ["parent"], { ...f, command }),
+    /Cannot copy over a symlink/,
+  );
+  const entries: PackageCatalog = {
+    ...catalog,
+    child: { ...catalog.child, files: { include: "include/link/nested" } },
+  };
+  await assert.rejects(
+    () => refreshVendor(entries, f.output, ["parent"], { ...f, command }),
+    /Expected a directory without symlinks/,
+  );
+  assert.equal(fs.existsSync(f.output), false);
+});
+
+test("rejects a source selected through a symlink", async (t) => {
+  const f = fixture(t);
+  const entries: PackageCatalog = {
+    child: { ...catalog.child, files: { "include/link/child.hpp": "./" } },
+  };
+  const command: Command = (tool, args) => {
+    if (tool === "tar") {
+      const directory = path.join(args[3], "include");
+      fs.mkdirSync(path.join(directory, "actual"), { recursive: true });
+      fs.writeFileSync(path.join(directory, "actual/child.hpp"), "content");
+      fs.symlinkSync("actual", path.join(directory, "link"));
+      return "";
+    }
+    return f.command(tool, args);
+  };
+
+  await assert.rejects(
+    () => refreshVendor(entries, f.output, ["child"], { ...f, command }),
+    /Expected a directory without symlinks/,
+  );
+  assert.equal(fs.existsSync(f.output), false);
+});
+
 test("preserves the existing vendor if either fetching or copying fails", async (t) => {
   const f = fixture(t);
   fs.mkdirSync(f.output);
@@ -173,7 +284,7 @@ test("preserves the existing vendor if either fetching or copying fails", async 
   f.rejectCopy();
   await assert.rejects(() => refreshVendor(catalog, f.output, ["parent"], f), /simulated copy failure/);
   assert.equal(fs.readFileSync(original, "utf8"), "previous files");
-  assert.equal(fs.existsSync(`${f.output}.vendor-package-manager-stage`), false);
+  assert(!fs.readdirSync(path.dirname(f.output)).some((name) => name.startsWith(".pqrs-vendor-")));
 });
 
 test("prunes old cache entries and renews the entries used in this run", async (t) => {
@@ -202,13 +313,55 @@ test("prunes old cache entries and renews the entries used in this run", async (
   assert.ok(fs.statSync(usedMarker).mtime > daysAgo(1));
 });
 
-test("recovers an interrupted publication before attempting the next refresh", async (t) => {
+test("leaves unrelated staging and backup directories untouched", async (t) => {
   const f = fixture(t);
-  const backup = `${f.output}.vendor-package-manager-backup`;
+  const parent = path.dirname(f.output);
+  const unrelated = [
+    `${f.output}.vendor-package-manager-stage`,
+    `${f.output}.vendor-package-manager-backup`,
+    path.join(parent, ".pqrs-vendor-unmarked"),
+    path.join(parent, ".pqrs-vendor-another-output"),
+  ];
+  for (const directory of unrelated) {
+    fs.mkdirSync(directory);
+    fs.writeFileSync(path.join(directory, "existing"), "keep");
+  }
+  fs.writeFileSync(path.join(unrelated[3], "vendor-output"), path.join(parent, "other-vendor"));
+
+  await refreshVendor(catalog, f.output, ["child"], f);
+  for (const directory of unrelated) {
+    assert.equal(fs.readFileSync(path.join(directory, "existing"), "utf8"), "keep");
+  }
+  assert.equal(fs.existsSync(path.join(f.output, "existing")), false);
+});
+
+function interruptedPublication(output: string) {
+  const workspace = fs.mkdtempSync(path.join(fs.realpathSync(path.dirname(output)), ".pqrs-vendor-"));
+  fs.writeFileSync(path.join(workspace, "vendor-output"), path.join(path.dirname(workspace), path.basename(output)));
+  const backup = path.join(workspace, "backup");
   fs.mkdirSync(backup);
   fs.writeFileSync(path.join(backup, "existing"), "previous files");
+  fs.mkdirSync(path.join(workspace, "staging"));
+  return { backup, workspace };
+}
+
+test("recovers an interrupted publication before attempting the next refresh", async (t) => {
+  const f = fixture(t);
+  const { workspace } = interruptedPublication(f.output);
   f.setCommit("2".repeat(40));
 
   await assert.rejects(() => refreshVendor(catalog, f.output, ["parent"], f), /Git commit mismatch/);
   assert.equal(fs.readFileSync(path.join(f.output, "existing"), "utf8"), "previous files");
+  assert.equal(fs.existsSync(workspace), false);
+});
+
+test("keeps the backup if the output was recreated after an interrupted publication", async (t) => {
+  const f = fixture(t);
+  const { backup } = interruptedPublication(f.output);
+  fs.mkdirSync(f.output);
+  fs.writeFileSync(path.join(f.output, "external"), "external files");
+
+  await assert.rejects(() => refreshVendor(catalog, f.output, ["parent"], f), /Cannot restore vendor backup/);
+  assert.equal(fs.readFileSync(path.join(f.output, "external"), "utf8"), "external files");
+  assert.equal(fs.readFileSync(path.join(backup, "existing"), "utf8"), "previous files");
 });

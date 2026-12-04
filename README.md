@@ -22,6 +22,7 @@ It contains an array of package names the project uses directly.
 The CLI resolves the listed packages and their transitive dependencies
 using the pinned revisions in `vendor-catalog.json`.
 It prepares up to four packages at a time and replaces the output directory after all copies succeed.
+Each Git fetch has a two-minute timeout.
 
 ```sh
 node /path/to/vendor-package-manager/src/cli.ts ./vendor
@@ -62,10 +63,12 @@ The remaining fields are optional.
 - `dependencies` lists package names from this catalog.
   The CLI follows them recursively.
   Omit this field if the package has no dependencies.
-- `files` lists `[source, destination]` pairs for files or directories.
+- `files` maps each source file or directory to its destination.
   Sources are relative to the repository root and destinations are relative to the vendor output directory.
-  Use `"/"` to copy into the output directory itself.
-  The default is `[["include", "/"]]`, which copies the repository's `include` directory to `vendor/include/`
+  Absolute paths and `..` path components are rejected.
+  Use `"./"` as the destination to place the source under its original name in the vendor output directory.
+  Other destinations specify the exact output path, and directories at the same destination are merged.
+  The default is `{"include": "./"}`, which copies the repository's `include` directory to `vendor/include/`
   when the output directory is `vendor`.
 
 For example, this entry installs a single header under `vendor/include/`.
@@ -76,12 +79,9 @@ For example, this entry installs a single header under `vendor/include/`.
     "repository": "foonathan/debug_assert",
     "revision": "v1.3.4",
     "expectedCommit": "faedee673ed065fea802f5b347652737837958bd",
-    "files": [
-      [
-        "debug_assert.hpp",
-        "include/debug_assert.hpp"
-      ]
-    ]
+    "files": {
+      "debug_assert.hpp": "include/debug_assert.hpp"
+    }
   }
 }
 ```

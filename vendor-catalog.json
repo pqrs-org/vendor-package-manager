@@ -3,38 +3,26 @@
     "repository": "chriskohlhoff/asio",
     "revision": "asio-1-39-0",
     "expectedCommit": "190a8d8daf1cc62909b4e0c72ff491ba264ca98e",
-    "files": [
-      [
-        "asio/include/asio.hpp",
-        "include/asio.hpp"
-      ],
-      [
-        "asio/include/asio",
-        "include/asio"
-      ]
-    ]
+    "files": {
+      "asio/include/asio.hpp": "include/asio.hpp",
+      "asio/include/asio": "include/asio"
+    }
   },
   "cxxopts": {
     "repository": "jarro2783/cxxopts",
     "revision": "v3.3.1",
     "expectedCommit": "44380e5a44706ab7347f400698c703eb2a196202",
-    "files": [
-      [
-        "include/cxxopts.hpp",
-        "include/cxxopts.hpp"
-      ]
-    ]
+    "files": {
+      "include/cxxopts.hpp": "include/cxxopts.hpp"
+    }
   },
   "debug_assert": {
     "repository": "foonathan/debug_assert",
     "revision": "v1.3.4",
     "expectedCommit": "faedee673ed065fea802f5b347652737837958bd",
-    "files": [
-      [
-        "debug_assert.hpp",
-        "include/debug_assert.hpp"
-      ]
-    ]
+    "files": {
+      "debug_assert.hpp": "include/debug_assert.hpp"
+    }
   },
   "eternal": {
     "repository": "mapbox/eternal",
@@ -45,45 +33,33 @@
     "repository": "ArashPartow/exprtk",
     "revision": "0.0.3",
     "expectedCommit": "a4b17d543f072d2e3ba564e4bc5c3a0d2b05c338",
-    "files": [
-      [
-        "exprtk.hpp",
-        "include/exprtk/exprtk.hpp"
-      ]
-    ]
+    "files": {
+      "exprtk.hpp": "include/exprtk/exprtk.hpp"
+    }
   },
   "glob": {
     "repository": "p-ranav/glob",
     "revision": "e32490404eebf9d2612700d18083452ddce1150e",
     "expectedCommit": "e32490404eebf9d2612700d18083452ddce1150e",
-    "files": [
-      [
-        "single_include/glob/glob.hpp",
-        "include/glob/glob.hpp"
-      ]
-    ]
+    "files": {
+      "single_include/glob/glob.hpp": "include/glob/glob.hpp"
+    }
   },
   "gsl": {
     "repository": "microsoft/GSL",
     "revision": "v5.0.1",
     "expectedCommit": "fbd20b8e8c52cba04dbc869cc9068a7800a5665d",
-    "files": [
-      [
-        "include/gsl",
-        "include/gsl"
-      ]
-    ]
+    "files": {
+      "include/gsl": "include/gsl"
+    }
   },
   "natural_sort": {
     "repository": "scopeInfinity/NaturalSort",
     "revision": "5c71f466f29d44c8d976dc1ba077eae9b6ce672a",
     "expectedCommit": "5c71f466f29d44c8d976dc1ba077eae9b6ce672a",
-    "files": [
-      [
-        "natural_sort.hpp",
-        "include/natural_sort.hpp"
-      ]
-    ]
+    "files": {
+      "natural_sort.hpp": "include/natural_sort.hpp"
+    }
   },
   "nlohmann_json": {
     "repository": "nlohmann/json",
@@ -261,16 +237,10 @@
     "repository": "pqrs-org/cpp-osx-accessibility",
     "revision": "v4.9.0",
     "expectedCommit": "95ab27edaa2805a60f833ddad85c441c0ed81f97",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ],
+    "files": {
+      "include": "./",
+      "src": "./"
+    },
     "dependencies": [
       "nod",
       "pqrs_cf_dictionary",
@@ -282,31 +252,19 @@
     "repository": "pqrs-org/cpp-osx-autorelease_pool",
     "revision": "v1.1.0",
     "expectedCommit": "ebcf6e3fd4e1fdfbe2719d1bee0133df9f38095d",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ]
+    "files": {
+      "include": "./",
+      "src": "./"
+    }
   },
   "pqrs_osx_application": {
     "repository": "pqrs-org/cpp-osx-application",
     "revision": "v2.1.0",
     "expectedCommit": "b1f6aba9134233006aca9b4ae7f6797743da0639",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ]
+    "files": {
+      "include": "./",
+      "src": "./"
+    }
   },
   "pqrs_osx_cg_display": {
     "repository": "pqrs-org/cpp-osx-cg_display",
@@ -320,16 +278,10 @@
     "repository": "pqrs-org/cpp-osx-cg_event",
     "revision": "v2.2.0",
     "expectedCommit": "27edbac7a1dfab2217161daa934eec85b9c8431b",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ],
+    "files": {
+      "include": "./",
+      "src": "./"
+    },
     "dependencies": [
       "pqrs_cf_cf_ptr",
       "pqrs_hid",
@@ -386,16 +338,10 @@
     "repository": "pqrs-org/cpp-osx-frontmost_application_monitor",
     "revision": "v6.2.0",
     "expectedCommit": "be200bee62758eb0b275b6077c4c990bf40c93bd",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ],
+    "files": {
+      "include": "./",
+      "src": "./"
+    },
     "dependencies": [
       "nod",
       "pqrs_dispatcher",
@@ -680,16 +626,10 @@
     "repository": "pqrs-org/cpp-osx-process_info",
     "revision": "v2.4.0",
     "expectedCommit": "1d0386902c489ae062f48ed465f7f96039f4b5f8",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ]
+    "files": {
+      "include": "./",
+      "src": "./"
+    }
   },
   "pqrs_osx_session": {
     "repository": "pqrs-org/cpp-osx-session",
@@ -735,16 +675,10 @@
     "repository": "pqrs-org/cpp-osx-workspace",
     "revision": "v3.2.0",
     "expectedCommit": "0909c7eaf031c88166a38198e571a358a4c63993",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/"
-      ]
-    ]
+    "files": {
+      "include": "./",
+      "src": "./"
+    }
   },
   "pqrs_osx_xpc": {
     "repository": "pqrs-org/cpp-osx-xpc",
@@ -783,16 +717,10 @@
     "repository": "pqrs-org/cpp-spdlog",
     "revision": "v3.4.0",
     "expectedCommit": "6a60154895eae588c35dcf9062b9a73f83a4e2db",
-    "files": [
-      [
-        "include/pqrs",
-        "/include"
-      ],
-      [
-        "src/spdlog-build",
-        "/src/spdlog-build"
-      ]
-    ],
+    "files": {
+      "include/pqrs": "/include",
+      "src/spdlog-build": "/src/spdlog-build"
+    },
     "dependencies": [
       "nod",
       "pqrs_dispatcher",
@@ -831,16 +759,10 @@
     "repository": "gabime/spdlog",
     "revision": "v1.17.0",
     "expectedCommit": "79524ddd08a4ec981b7fea76afd08ee05f83755d",
-    "files": [
-      [
-        "include",
-        "/"
-      ],
-      [
-        "src",
-        "/src/spdlog"
-      ]
-    ]
+    "files": {
+      "include": "./",
+      "src": "/src/spdlog"
+    }
   },
   "type_safe": {
     "repository": "foonathan/type_safe",

@@ -14,7 +14,7 @@ const release = {
   revision: "v1.0.0",
   expectedCommit: initial,
   dependencies: ["branch"],
-  files: [["include/example.hpp", "include/example.hpp"]],
+  files: { "include/example.hpp": "include/example.hpp" },
 } satisfies PackageCatalog[string];
 const branch = { repository: "example/branch", revision: initial, expectedCommit: initial };
 

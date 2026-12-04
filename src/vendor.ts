@@ -1,25 +1,23 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { type Command, runCommand } from "./command.ts";
 import { mapInParallel } from "./parallel.ts";
+import { beginPublication } from "./publication.ts";
 
 export type VendorPackage = {
   repository: string;
   revision: string;
   expectedCommit: string;
   dependencies?: string[];
-  files?: [source: string, destination: string][];
+  files?: Record<string, string>;
 };
 
+type FileMapping = [source: string, destination: string];
+
 export type PackageCatalog = Record<string, VendorPackage>;
-export type Command = (
-  executable: string,
-  args: string[],
-  onStderr?: (chunk: string) => void,
-) => string | Promise<string>;
+export type { Command } from "./command.ts";
 export type ProgressReporter = (message: string) => void;
 
 type PackageReporter = {
@@ -36,6 +34,7 @@ type RefreshOptions = {
   packageProgress?: (title: string) => PackageProgress;
 };
 
+const fetchTimeoutMs = 120_000;
 const cacheLifetime = 30 * 24 * 60 * 60 * 1000;
 const namePattern = /^[a-z0-9_-][a-z0-9_.-]*$/i;
 const commitPattern = /^[a-f0-9]{40}$/;
@@ -45,18 +44,6 @@ export function cacheDirectory(env = process.env, home = homedir()): string {
   const xdg = env.XDG_CACHE_HOME;
   const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(home, ".cache");
   return path.join(base, "pqrs-vendor-package-manager", "files-v1");
-}
-
-const execFileAsync = promisify(execFile);
-
-async function run(executable: string, args: string[], onStderr?: (chunk: string) => void): Promise<string> {
-  const operation = execFileAsync(executable, args, onStderr ? { env: { ...process.env, LC_ALL: "C" } } : {});
-  operation.child.stdin?.end();
-  if (onStderr) {
-    operation.child.stderr?.setEncoding("utf8").on("data", onStderr);
-  }
-  const { stdout } = await operation;
-  return stdout.trim();
 }
 
 function packagesInCopyOrder(catalog: PackageCatalog, packages: string[]): string[] {
@@ -80,13 +67,41 @@ function packagesInCopyOrder(catalog: PackageCatalog, packages: string[]): strin
   return [...selected];
 }
 
-function inside(root: string, name: string): string {
-  const resolved = path.resolve(root, name.replace(/^\/+/, ""));
-  const relative = path.relative(root, resolved);
-  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    throw new Error(`Path escapes the vendor directory: ${name}`);
+function relativeFilePath(value: unknown, field: "source" | "destination"): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.includes("\0") ||
+    path.posix.isAbsolute(value) ||
+    value.split("/").includes("..")
+  ) {
+    throw new Error(`Invalid files ${field} path: ${JSON.stringify(value)}`);
   }
-  return resolved;
+  return path.posix.normalize(value).replace(/\/$/, "");
+}
+
+function fileMappings(config: VendorPackage): FileMapping[] {
+  const files = config.files === undefined ? { include: "./" } : config.files;
+  if (!files || typeof files !== "object" || Array.isArray(files)) {
+    throw new Error("files must be an object mapping source paths to destination paths");
+  }
+  return Object.entries(files).map(([source, destination]) => [
+    relativeFilePath(source, "source"),
+    relativeFilePath(destination, "destination"),
+  ]);
+}
+
+function checkDirectories(root: string, directory: string, create: boolean) {
+  let current = root;
+  for (const part of [".", ...directory.split("/")]) {
+    current = path.join(current, part);
+    const entry = existingEntry(current);
+    if (!entry && create) {
+      fs.mkdirSync(current);
+    } else if (!entry?.isDirectory()) {
+      throw new Error(`Expected a directory without symlinks: ${current}`);
+    }
+  }
 }
 
 async function fetchPackage(
@@ -105,7 +120,7 @@ async function fetchPackage(
     report.received &&
     ((chunk: string) => {
       const lines = (incomplete + chunk).split(/[\r\n]+/);
-      incomplete = lines.pop() ?? "";
+      incomplete = (lines.pop() ?? "").slice(-1024);
       for (const line of lines) {
         const match = /^(?:remote: )?(?:Receiving|Unpacking) objects:\s*(\d{1,3})%/.exec(line);
         if (match) {
@@ -125,7 +140,7 @@ async function fetchPackage(
       `https://github.com/${repository}.git`,
       ref,
     ],
-    onStderr,
+    { onStderr, timeoutMs: fetchTimeoutMs },
   );
   const actual = await command("git", [...repo, "rev-parse", "--verify", "FETCH_HEAD^{commit}"]);
   if (actual !== expectedCommit) {
@@ -177,6 +192,7 @@ async function cachePackage(
       report.status("Extracting", "Extracting files");
       const archive = path.join(staging, "package.tar");
       await command("git", [
+        "--literal-pathspecs",
         "--no-replace-objects",
         "--git-dir",
         directory,
@@ -190,7 +206,8 @@ async function cachePackage(
       const files = path.join(staging, "entry", "files");
       await command("tar", ["-xf", archive, "-C", files]);
       for (const source of paths) {
-        fs.lstatSync(inside(files, source));
+        checkDirectories(files, path.posix.dirname(source), false);
+        fs.lstatSync(path.join(files, source));
       }
       fs.writeFileSync(path.join(staging, "entry", "last-used"), "");
       fs.renameSync(path.join(staging, "entry"), entry);
@@ -209,16 +226,32 @@ async function cachePackage(
   return entry;
 }
 
-async function copyPackage(
-  entry: string,
-  mappings: NonNullable<VendorPackage["files"]>,
-  output: string,
-  command: Command,
-) {
+async function copyEntry(source: string, target: string, command: Command) {
+  const sourceEntry = fs.lstatSync(source);
+  const targetEntry = existingEntry(target);
+  if (targetEntry?.isSymbolicLink()) {
+    throw new Error(`Cannot copy over a symlink: ${target}`);
+  }
+  if (targetEntry && sourceEntry.isDirectory() !== targetEntry.isDirectory()) {
+    throw new Error(`Conflicting file types at vendor destination: ${target}`);
+  }
+  if (targetEntry?.isDirectory()) {
+    for (const name of fs.readdirSync(source)) {
+      await copyEntry(path.join(source, name), path.join(target, name), command);
+    }
+  } else {
+    await command("cp", ["-RP", source, target]);
+  }
+}
+
+async function copyPackage(entry: string, mappings: FileMapping[], output: string, command: Command) {
+  const files = path.join(entry, "files");
   for (const [source, destination] of mappings) {
-    const target = inside(output, destination);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    await command("cp", ["-RP", inside(path.join(entry, "files"), source), target]);
+    const target = destination === "." ? path.posix.basename(source) : destination;
+    checkDirectories(files, path.posix.dirname(source), false);
+    checkDirectories(output, path.posix.dirname(target), true);
+    // Use the exact target even when a previous mapping already created the directory.
+    await copyEntry(path.join(files, source), path.join(output, target), command);
   }
   const now = new Date();
   fs.utimesSync(path.join(entry, "last-used"), now, now);
@@ -267,6 +300,7 @@ export async function refreshVendor(
       report?.(`    ${name} depends on ${dependencies.join(", ")}`);
     }
   }
+  const packagesToPrepare = selected.map((name) => ({ name, mappings: fileMappings(catalog[name]) }));
   const packageCount = `${selected.length} package${selected.length === 1 ? "" : "s"}`;
 
   const requested = path.resolve(destination);
@@ -288,22 +322,12 @@ export async function refreshVendor(
     throw new Error(`The vendor output is not a directory: ${output}`);
   }
 
-  const backup = `${output}.vendor-package-manager-backup`;
-  const staging = `${output}.vendor-package-manager-stage`;
-  if (existingEntry(backup)) {
-    if (existingEntry(output)) {
-      fs.rmSync(backup, { recursive: true });
-    } else {
-      fs.renameSync(backup, output);
-    }
-  }
-  fs.rmSync(staging, { recursive: true, force: true });
-  fs.mkdirSync(staging);
+  const publication = beginPublication(output);
   try {
     report?.(`==> Preparing ${packageCount}`);
-    const command = options.command ?? run;
+    const command = options.command ?? runCommand;
     const pending = new Map<string, Promise<void>>();
-    const prepared = await mapInParallel(selected, async (name, index) => {
+    const prepared = await mapInParallel(packagesToPrepare, async ({ name, mappings }, index) => {
       const config = catalog[name];
       const label = `[${index + 1}/${selected.length}] ${name}`;
       const title = `==> ${label} (${config.revision})`;
@@ -316,7 +340,6 @@ export async function refreshVendor(
       };
       let success = false;
       try {
-        const mappings: NonNullable<VendorPackage["files"]> = config.files ?? [["include", "/"]];
         const paths = [...new Set(mappings.map(([source]) => source))].sort();
         const entry = await cachePackage(options.cache, name, config, paths, command, pending, reportPackage);
         success = true;
@@ -327,24 +350,11 @@ export async function refreshVendor(
     });
     // Copy in dependency resolution order so overlapping mappings behave deterministically.
     for (const { entry, mappings } of prepared) {
-      await copyPackage(entry, mappings, staging, command);
+      await copyPackage(entry, mappings, publication.staging, command);
     }
-    if (existingEntry(output)) {
-      fs.renameSync(output, backup);
-    }
-    try {
-      fs.renameSync(staging, output);
-    } catch (error) {
-      if (existingEntry(backup)) {
-        fs.renameSync(backup, output);
-      }
-      throw error;
-    }
-    if (existingEntry(backup)) {
-      fs.rmSync(backup, { recursive: true });
-    }
+    publication.publish();
   } finally {
-    fs.rmSync(staging, { recursive: true, force: true });
+    publication.close();
   }
 
   try {
