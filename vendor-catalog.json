@@ -718,8 +718,8 @@
     "revision": "v3.4.0",
     "expectedCommit": "6a60154895eae588c35dcf9062b9a73f83a4e2db",
     "files": {
-      "include/pqrs": "/include",
-      "src/spdlog-build": "/src/spdlog-build"
+      "include/pqrs": "include/pqrs",
+      "src/spdlog-build": "src/spdlog-build"
     },
     "dependencies": [
       "nod",
@@ -761,7 +761,7 @@
     "expectedCommit": "79524ddd08a4ec981b7fea76afd08ee05f83755d",
     "files": {
       "include": "./",
-      "src": "/src/spdlog"
+      "src": "src/spdlog"
     }
   },
   "type_safe": {
