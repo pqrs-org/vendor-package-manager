@@ -1,0 +1,19 @@
+{
+  "name": "vendor-package-manager",
+  "private": true,
+  "license": "Unlicense",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "lint": "biome lint --error-on-warnings .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check --error-on-warnings . && pnpm test",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9"
+  }
+}

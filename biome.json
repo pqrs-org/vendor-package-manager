@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/**",
+      "tests/**",
+      "**/*.md",
+      "biome.json",
+      "package.json",
+      "vendor-catalog.json",
+      "example/pqrs-vendor-lock.json"
+    ]
+  },
+  "formatter": {
+    "useEditorconfig": true,
+    "lineWidth": 120
+  },
+  "json": {
+    "formatter": {
+      "expand": "always"
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "**/pqrs-vendor-lock.json"
+      ],
+      "json": {
+        "formatter": {
+          "expand": "never"
+        }
+      }
+    }
+  ]
+}
