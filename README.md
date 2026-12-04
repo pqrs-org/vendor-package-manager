@@ -68,6 +68,7 @@ The remaining fields are optional.
   Absolute paths and `..` path components are rejected.
   Use `"./"` as the destination to place the source under its original name in the vendor output directory.
   Other destinations specify the exact output path, and directories at the same destination are merged.
+  An empty object copies no files.
   The default is `{"include": "./"}`, which copies the repository's `include` directory to `vendor/include/`
   when the output directory is `vendor`.
 

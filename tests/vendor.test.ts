@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,7 +16,7 @@ const catalog: PackageCatalog = {
 };
 
 function fixture(t: TestContext) {
-  const directory = fs.mkdtempSync(path.join(tmpdir(), "vendor-manager-test-"));
+  const directory = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), "vendor-manager-test-")));
   t.after(() => fs.rmSync(directory, { recursive: true }));
   const cache = path.join(directory, "cache");
   const output = path.join(directory, "vendor");
@@ -194,6 +195,15 @@ test("rejects files arrays and non-string destination values before fetching", a
   assert.equal(f.calls.length, 0);
 });
 
+test("an empty files object verifies the pin without archiving the repository", async (t) => {
+  const f = fixture(t);
+  const entries = { child: { ...catalog.child, files: {} } };
+  await refreshVendor(entries, f.output, ["child"], f);
+  assert(f.calls.some((args) => args.includes("rev-parse")));
+  assert(!f.calls.some(([tool, ...args]) => tool === "tar" || args.includes("archive")));
+  assert.deepEqual(fs.readdirSync(f.output), []);
+});
+
 test("copies into ./ by basename and merges an explicit directory at its exact destination", async (t) => {
   const f = fixture(t);
   const entries: PackageCatalog = {
@@ -287,6 +297,50 @@ test("preserves the existing vendor if either fetching or copying fails", async 
   assert(!fs.readdirSync(path.dirname(f.output)).some((name) => name.startsWith(".pqrs-vendor-")));
 });
 
+test("rejects overlapping cache and output paths even with a symlink alias", async (t) => {
+  const f = fixture(t);
+  fs.mkdirSync(f.output);
+  const original = path.join(f.output, "existing");
+  fs.writeFileSync(original, "previous files");
+  fs.symlinkSync(f.output, f.cache);
+
+  await assert.rejects(
+    () => refreshVendor(catalog, f.output, ["child"], { ...f, cache: path.join(f.cache, "subcache") }),
+    /vendor output must be separate/,
+  );
+  await assert.rejects(
+    () => refreshVendor(catalog, path.join(f.output, "child"), ["child"], f),
+    /vendor output must be separate/,
+  );
+  assert.equal(fs.readFileSync(original, "utf8"), "previous files");
+  assert.equal(f.calls.length, 0);
+});
+
+test("leaves unrelated cache staging directories and rejects symlinked cache metadata", async (t) => {
+  const f = fixture(t);
+  const repositoryCache = path.join(f.cache, "example/child");
+  const pathsHash = createHash("sha256")
+    .update(JSON.stringify(["include"]))
+    .digest("hex");
+  const key = `${pinned}-${pathsHash}`;
+  const legacy = path.join(repositoryCache, `.${key}.partial`);
+  fs.mkdirSync(legacy, { recursive: true });
+  const original = path.join(legacy, "existing");
+  fs.writeFileSync(original, "keep");
+
+  await refreshVendor(catalog, f.output, ["child"], f);
+  assert.equal(fs.readFileSync(original, "utf8"), "keep");
+
+  const marker = path.join(repositoryCache, key, "last-used");
+  fs.unlinkSync(marker);
+  fs.symlinkSync(original, marker);
+  const originalTime = fs.statSync(original).mtimeMs;
+  f.calls.length = 0;
+  await assert.rejects(() => refreshVendor(catalog, f.output, ["child"], f), /Invalid vendor cache entry/);
+  assert.equal(fs.statSync(original).mtimeMs, originalTime);
+  assert.equal(f.calls.length, 0);
+});
+
 test("prunes old cache entries and renews the entries used in this run", async (t) => {
   const f = fixture(t);
   await refreshVendor(catalog, f.output, ["child"], f);
@@ -307,8 +361,21 @@ test("prunes old cache entries and renews the entries used in this run", async (
   const usedMarker = path.join(used, "last-used");
   fs.utimesSync(usedMarker, daysAgo(31), daysAgo(31));
 
+  const abandoned = path.join(repositoryCache, ".pqrs-vendor-cache-abandoned");
+  const unowned = path.join(repositoryCache, ".pqrs-vendor-cache-unowned");
+  for (const [directory, content] of [
+    [abandoned, path.basename(used)],
+    [unowned, "keep"],
+  ]) {
+    fs.mkdirSync(directory);
+    const marker = path.join(directory, "vendor-cache-workspace");
+    fs.writeFileSync(marker, content);
+    fs.utimesSync(marker, daysAgo(31), daysAgo(31));
+  }
   await refreshVendor(catalog, f.output, ["child"], f);
   assert.equal(fs.existsSync(stale), false);
+  assert.equal(fs.existsSync(abandoned), false);
+  assert.equal(fs.existsSync(unowned), true);
   assert.equal(fs.existsSync(recent), true);
   assert.ok(fs.statSync(usedMarker).mtime > daysAgo(1));
 });

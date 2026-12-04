@@ -39,6 +39,8 @@ const cacheLifetime = 30 * 24 * 60 * 60 * 1000;
 const namePattern = /^[a-z0-9_-][a-z0-9_.-]*$/i;
 const commitPattern = /^[a-f0-9]{40}$/;
 const cacheEntryPattern = /^[a-f0-9]{40}-[a-f0-9]{64}$/;
+const cacheWorkspacePrefix = ".pqrs-vendor-cache-";
+const cacheWorkspaceMarker = "vendor-cache-workspace";
 
 export function cacheDirectory(env = process.env, home = homedir()): string {
   const xdg = env.XDG_CACHE_HOME;
@@ -177,37 +179,48 @@ async function cachePackage(
   for (let previous = pending.get(pendingKey); previous; previous = pending.get(pendingKey)) {
     await previous;
   }
-  if (fs.existsSync(path.join(entry, "last-used"))) {
+  checkDirectories(cache, repository, true);
+  const cached = existingEntry(entry);
+  if (cached) {
+    if (
+      !cached.isDirectory() ||
+      !existingEntry(path.join(entry, "last-used"))?.isFile() ||
+      !existingEntry(path.join(entry, "files"))?.isDirectory()
+    ) {
+      throw new Error(`Invalid vendor cache entry: ${entry}`);
+    }
     report.status("Cached", "Using cached files");
     return entry;
   }
 
   async function populate() {
-    const staging = path.join(repositoryCache, `.${key}.partial`);
-    fs.rmSync(staging, { recursive: true, force: true });
-    fs.mkdirSync(path.join(staging, "entry", "files"), { recursive: true });
+    const staging = fs.mkdtempSync(path.join(repositoryCache, cacheWorkspacePrefix));
     try {
+      fs.writeFileSync(path.join(staging, cacheWorkspaceMarker), key);
+      fs.mkdirSync(path.join(staging, "entry", "files"), { recursive: true });
       const directory = path.join(staging, "repository.git");
       await fetchPackage(config, directory, command, report);
-      report.status("Extracting", "Extracting files");
-      const archive = path.join(staging, "package.tar");
-      await command("git", [
-        "--literal-pathspecs",
-        "--no-replace-objects",
-        "--git-dir",
-        directory,
-        "archive",
-        "--format=tar",
-        `--output=${archive}`,
-        expectedCommit,
-        "--",
-        ...paths,
-      ]);
-      const files = path.join(staging, "entry", "files");
-      await command("tar", ["-xf", archive, "-C", files]);
-      for (const source of paths) {
-        checkDirectories(files, path.posix.dirname(source), false);
-        fs.lstatSync(path.join(files, source));
+      if (paths.length > 0) {
+        report.status("Extracting", "Extracting files");
+        const archive = path.join(staging, "package.tar");
+        await command("git", [
+          "--literal-pathspecs",
+          "--no-replace-objects",
+          "--git-dir",
+          directory,
+          "archive",
+          "--format=tar",
+          `--output=${archive}`,
+          expectedCommit,
+          "--",
+          ...paths,
+        ]);
+        const files = path.join(staging, "entry", "files");
+        await command("tar", ["-xf", archive, "-C", files]);
+        for (const source of paths) {
+          checkDirectories(files, path.posix.dirname(source), false);
+          fs.lstatSync(path.join(files, source));
+        }
       }
       fs.writeFileSync(path.join(staging, "entry", "last-used"), "");
       fs.renameSync(path.join(staging, "entry"), entry);
@@ -261,6 +274,37 @@ function existingEntry(name: string) {
   return fs.lstatSync(name, { throwIfNoEntry: false });
 }
 
+function canonicalPath(name: string): string {
+  const absolute = path.resolve(name);
+  if (existingEntry(absolute)) {
+    return fs.realpathSync(absolute);
+  }
+  return path.join(canonicalPath(path.dirname(absolute)), path.basename(absolute));
+}
+
+function containsPath(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function checkedOutput(requested: string, cache: string): string {
+  const entry = existingEntry(requested);
+  if (entry && !entry.isDirectory()) {
+    throw new Error(`The vendor output is not a directory: ${requested}`);
+  }
+  const output = canonicalPath(requested);
+  // Check cache containment in both directions because publication replaces the output tree
+  // and cache cleanup can remove anything stored under an expired entry.
+  if (
+    containsPath(output, fs.realpathSync(process.cwd())) ||
+    containsPath(output, cache) ||
+    containsPath(cache, output)
+  ) {
+    throw new Error("The vendor output must be separate from the working directory and cache");
+  }
+  return output;
+}
+
 function pruneCache(cache: string) {
   const cutoff = Date.now() - cacheLifetime;
   const directories = (parent: string, pattern: RegExp) =>
@@ -272,9 +316,16 @@ function pruneCache(cache: string) {
   for (const owner of directories(cache, namePattern)) {
     for (const repository of directories(owner, namePattern)) {
       for (const entry of directories(repository, cacheEntryPattern)) {
-        const lastUsed = fs.statSync(path.join(entry, "last-used"), { throwIfNoEntry: false });
-        if (lastUsed && lastUsed.mtimeMs < cutoff) {
+        const lastUsed = existingEntry(path.join(entry, "last-used"));
+        if (lastUsed?.isFile() && lastUsed.mtimeMs < cutoff) {
           fs.rmSync(entry, { recursive: true });
+        }
+      }
+      for (const workspace of directories(repository, /^\.pqrs-vendor-cache-/)) {
+        const marker = path.join(workspace, cacheWorkspaceMarker);
+        const stat = existingEntry(marker);
+        if (stat?.isFile() && stat.mtimeMs < cutoff && cacheEntryPattern.test(fs.readFileSync(marker, "utf8"))) {
+          fs.rmSync(workspace, { recursive: true });
         }
       }
     }
@@ -307,20 +358,14 @@ export async function refreshVendor(
   if (requested === path.parse(requested).root) {
     throw new Error("The vendor output cannot be a filesystem root");
   }
+  const cachePath = canonicalPath(options.cache);
   const parent = fs.realpathSync(path.dirname(requested));
-  const output = path.join(parent, path.basename(requested));
-  const relativeDirectory = (directory: string) => {
-    const relative = path.relative(output, directory);
-    return (
-      relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`))
-    );
-  };
-  if (relativeDirectory(process.cwd()) || relativeDirectory(options.cache)) {
-    throw new Error("The vendor output must be separate from the working directory and cache");
-  }
-  if (existingEntry(output) && !existingEntry(output)?.isDirectory()) {
-    throw new Error(`The vendor output is not a directory: ${output}`);
-  }
+  const normalizedOutput = path.join(parent, path.basename(requested));
+  checkedOutput(normalizedOutput, cachePath);
+  fs.mkdirSync(cachePath, { recursive: true });
+  // Recheck after creation in case the filesystem resolves a differently cased path to the same directory.
+  const cache = fs.realpathSync(cachePath);
+  const output = checkedOutput(normalizedOutput, cache);
 
   const publication = beginPublication(output);
   try {
@@ -341,7 +386,7 @@ export async function refreshVendor(
       let success = false;
       try {
         const paths = [...new Set(mappings.map(([source]) => source))].sort();
-        const entry = await cachePackage(options.cache, name, config, paths, command, pending, reportPackage);
+        const entry = await cachePackage(cache, name, config, paths, command, pending, reportPackage);
         success = true;
         return { entry, mappings };
       } finally {
@@ -358,7 +403,7 @@ export async function refreshVendor(
   }
 
   try {
-    pruneCache(options.cache);
+    pruneCache(cache);
   } catch (error) {
     console.warn(`Could not prune the vendor cache: ${error}`);
   }
