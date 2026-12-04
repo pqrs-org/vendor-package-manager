@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
@@ -10,8 +11,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseCatalog, type VendorPackage } from "./catalog.ts";
+import { lockHeldArgument, runLockedScript } from "./lock.ts";
 import { mapInParallel } from "./parallel.ts";
-import type { PackageCatalog, ProgressReporter, VendorPackage } from "./vendor.ts";
+import type { ProgressReporter } from "./vendor.ts";
 
 const commitPattern = /^[a-f0-9]{40}$/i;
 const tagPattern = /^[\w][\w./+-]*$/;
@@ -23,11 +26,12 @@ type Options = {
 };
 
 export async function updateCatalogFile(
-  catalogPath: string,
+  catalogFile: string,
   { token, fetcher = fetch, report }: Options = {},
 ): Promise<number> {
+  const catalogPath = realpathSync.native(catalogFile);
   const original = readFileSync(catalogPath, "utf8");
-  const catalog: PackageCatalog = JSON.parse(original);
+  const catalog = parseCatalog(original);
   const headers = new Headers({
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
@@ -49,10 +53,6 @@ export async function updateCatalogFile(
 
   async function resolveRevision(entry: VendorPackage): Promise<VendorPackage> {
     const { repository, revision: previousRevision, expectedCommit } = entry;
-    if (!/^[\w-][\w.-]*\/[\w-][\w.-]*$/.test(repository)) {
-      throw new Error(`Invalid GitHub repository: ${repository}`);
-    }
-
     const endpoint = `/repos/${repository}`;
     let revision: string | undefined;
     let commit: string | undefined;
@@ -143,14 +143,33 @@ function isMainModule(): boolean {
   }
 
   const entry = process.argv[1];
-  return entry !== undefined && existsSync(entry) && realpathSync(entry) === fileURLToPath(import.meta.url);
+  return (
+    entry !== undefined &&
+    existsSync(entry) &&
+    realpathSync.native(entry) === realpathSync.native(fileURLToPath(import.meta.url))
+  );
+}
+
+async function updateFromCommandLine(catalogPath: string) {
+  const updated = await updateCatalogFile(catalogPath, { token: process.env.GITHUB_TOKEN, report: console.log });
+  console.log(`==> Updated ${updated} package ${updated === 1 ? "entry" : "entries"}`);
 }
 
 if (isMainModule()) {
   try {
-    const catalogPath = fileURLToPath(new URL("../vendor-catalog.json", import.meta.url));
-    const updated = await updateCatalogFile(catalogPath, { token: process.env.GITHUB_TOKEN, report: console.log });
-    console.log(`==> Updated ${updated} package ${updated === 1 ? "entry" : "entries"}`);
+    const [lockState, lockedCatalog] = process.argv.slice(2);
+    if (lockState === lockHeldArgument && lockedCatalog) {
+      await updateFromCommandLine(lockedCatalog);
+    } else {
+      const catalogPath = realpathSync.native(fileURLToPath(new URL("../vendor-catalog.json", import.meta.url)));
+      const lockScope = createHash("sha256").update(catalogPath).digest("hex");
+      process.exitCode = await runLockedScript(
+        import.meta.url,
+        [catalogPath],
+        () => updateFromCommandLine(catalogPath),
+        `catalog-${lockScope}`,
+      );
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

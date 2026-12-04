@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type TestContext, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { parseCatalog } from "../src/catalog.ts";
 import { type Command, cacheDirectory, type PackageCatalog, refreshVendor } from "../src/vendor.ts";
 
 const pinned = "1".repeat(40);
@@ -59,6 +60,12 @@ function fixture(t: TestContext) {
   };
 }
 
+test("the catalog shipped with the CLI passes validation", () => {
+  const catalogPath = new URL("../vendor-catalog.json", import.meta.url);
+  const bundled = parseCatalog(fs.readFileSync(catalogPath, "utf8"));
+  assert(Object.keys(bundled).length > 0);
+});
+
 test("selects the XDG cache with an absolute path and otherwise uses ~/.cache", () => {
   assert.equal(cacheDirectory({ XDG_CACHE_HOME: "/cache" }, "/home"), "/cache/pqrs-vendor-package-manager/files-v1");
   for (const value of [undefined, "", "relative"]) {
@@ -97,6 +104,23 @@ test("installs only selected packages and their dependencies, and reuses the cac
     f.calls.map(([tool]) => tool),
     ["cp", "cp"],
   );
+});
+
+test("normalizes a commit revision and rejects a conflicting pin before reusing cached files", async (t) => {
+  const f = fixture(t);
+  const commit = "ab".repeat(20);
+  const child = { ...catalog.child, revision: commit.toUpperCase(), expectedCommit: commit };
+  f.setCommit(commit);
+
+  await refreshVendor({ child }, f.output, ["child"], f);
+  assert.equal(f.calls.find((args) => args.includes("fetch"))?.at(-1), commit);
+
+  f.calls.length = 0;
+  await assert.rejects(
+    () => refreshVendor({ child: { ...child, revision: pinned } }, f.output, ["child"], f),
+    /Commit revision does not match expectedCommit/,
+  );
+  assert.equal(f.calls.length, 0);
 });
 
 test("fetches in parallel, shares identical cache entries, and copies in catalog resolution order", async (t) => {
@@ -159,6 +183,16 @@ test("rejects packages and dependencies missing from the catalog before copying"
   );
   assert.equal(f.calls.length, 0);
   assert.equal(fs.existsSync(f.output), false);
+});
+
+test("rejects string-valued dependencies before they can be interpreted as package names", async (t) => {
+  const f = fixture(t);
+  const entries: PackageCatalog = {
+    parent: { ...catalog.parent, ...JSON.parse('{"dependencies":"a"}') },
+    a: catalog.child,
+  };
+  await assert.rejects(() => refreshVendor(entries, f.output, ["parent"], f), /Invalid dependencies for parent/);
+  assert.equal(f.calls.length, 0);
 });
 
 test("rejects absolute and parent-relative file mappings before fetching", async (t) => {
@@ -316,6 +350,23 @@ test("rejects overlapping cache and output paths even with a symlink alias", asy
   assert.equal(f.calls.length, 0);
 });
 
+test("rejects cache and output aliases that differ only in case", async (t) => {
+  const f = fixture(t);
+  fs.mkdirSync(f.output);
+  const alias = path.join(path.dirname(f.output), "VENDOR");
+  if (!fs.existsSync(alias)) {
+    t.skip("requires a case-insensitive filesystem");
+    return;
+  }
+
+  await assert.rejects(
+    () => refreshVendor(catalog, alias, ["child"], { ...f, cache: path.join(f.output, "subcache") }),
+    /vendor output must be separate/,
+  );
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(fs.readdirSync(f.output), []);
+});
+
 test("leaves unrelated cache staging directories and rejects symlinked cache metadata", async (t) => {
   const f = fixture(t);
   const repositoryCache = path.join(f.cache, "example/child");
@@ -339,6 +390,34 @@ test("leaves unrelated cache staging directories and rejects symlinked cache met
   await assert.rejects(() => refreshVendor(catalog, f.output, ["child"], f), /Invalid vendor cache entry/);
   assert.equal(fs.statSync(original).mtimeMs, originalTime);
   assert.equal(f.calls.length, 0);
+});
+
+test("refetches a cache entry whose selected files are missing without replacing the vendor on failure", async (t) => {
+  const f = fixture(t);
+  const entries = { child: { ...catalog.child, files: { "include/child.hpp": "./" } } };
+  await refreshVendor(entries, f.output, ["child"], f);
+  const repoCache = path.join(f.cache, "example/child");
+  const cacheEntry = path.join(repoCache, fs.readdirSync(repoCache)[0]);
+  const header = path.join(cacheEntry, "files/include/child.hpp");
+  const marker = path.join(cacheEntry, "last-used");
+  const installed = path.join(f.output, "child.hpp");
+  fs.unlinkSync(header);
+  const markerBefore = fs.statSync(marker).mtimeMs;
+
+  f.setCommit("2".repeat(40));
+  await assert.rejects(() => refreshVendor(entries, f.output, ["child"], f), /Git commit mismatch/);
+  assert.equal(fs.readFileSync(installed, "utf8"), "content");
+  assert.equal(fs.statSync(marker).mtimeMs, markerBefore);
+
+  f.setCommit(pinned);
+  f.calls.length = 0;
+  await refreshVendor(entries, f.output, ["child"], f);
+  assert(f.calls.some((args) => args.includes("fetch")));
+  assert.equal(fs.readFileSync(header, "utf8"), "content");
+
+  f.calls.length = 0;
+  await refreshVendor(entries, f.output, ["child"], f);
+  assert(!f.calls.some((args) => args.includes("fetch")));
 });
 
 test("prunes old cache entries and renews the entries used in this run", async (t) => {

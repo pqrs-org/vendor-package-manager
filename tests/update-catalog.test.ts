@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type TestContext, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout } from "node:timers/promises";
+import { promisify } from "node:util";
 import { updateCatalogFile } from "../src/update-catalog.ts";
 import type { PackageCatalog } from "../src/vendor.ts";
 
@@ -18,6 +20,7 @@ const release = {
   files: { "include/example.hpp": "include/example.hpp" },
 } satisfies PackageCatalog[string];
 const branch = { repository: "example/branch", revision: initial, expectedCommit: initial };
+const standaloneRelease = { ...release, dependencies: [] };
 
 function fixture(t: TestContext) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), "vendor-catalog-test-"));
@@ -75,7 +78,9 @@ test("tracks tags and default branches while preserving package metadata", async
 test("limits concurrent GitHub requests to four", async (t) => {
   const { catalogPath } = fixture(t);
   const names = ["a", "b", "c", "d", "e", "f"];
-  const catalog = Object.fromEntries(names.map((name) => [name, { ...release, repository: `example/${name}` }]));
+  const catalog = Object.fromEntries(
+    names.map((name) => [name, { ...standaloneRelease, repository: `example/${name}` }]),
+  );
   fs.writeFileSync(catalogPath, JSON.stringify(catalog));
   let active = 0;
   let peak = 0;
@@ -120,30 +125,118 @@ test("rejects an invalid commit without replacing the catalog", async (t) => {
   assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
 });
 
-test("running the catalog updater as a script updates the catalog", (t) => {
+test("rejects invalid catalogs before querying GitHub or rewriting them", async (t) => {
+  const { catalogPath } = fixture(t);
+  const fetcher: typeof fetch = async () => assert.fail("An invalid catalog should not query GitHub");
+  for (const [catalog, expected] of [
+    [[], /vendor catalog must be an object/],
+    [{ release: { ...standaloneRelease, files: [] } }, /files must be an object/],
+    [{ release: { ...standaloneRelease, files: { include: "../vendor" } } }, /Invalid files destination path/],
+    [{ release: { ...standaloneRelease, dependencies: "branch" } }, /Invalid dependencies/],
+    [{ release }, /Unknown vendor package: branch/],
+    [{ release: { ...standaloneRelease, revision: resolved } }, /Commit revision does not match expectedCommit/],
+  ] as const) {
+    const original = JSON.stringify(catalog);
+    fs.writeFileSync(catalogPath, original);
+    await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), expected);
+    assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
+  }
+});
+
+test("updates the target of a catalog symlink", async (t) => {
+  const { catalogPath } = fixture(t);
+  fs.writeFileSync(catalogPath, JSON.stringify({ release: standaloneRelease }));
+  const alias = path.join(path.dirname(catalogPath), "catalog-link.json");
+  fs.symlinkSync(catalogPath, alias);
+  const fetcher: typeof fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: resolved } }]);
+
+  assert.equal(await updateCatalogFile(alias, { fetcher }), 1);
+  assert.equal(fs.readlinkSync(alias), catalogPath);
+  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.revision, "v1.1.0");
+});
+
+function cliFixture(t: TestContext) {
   const { catalogPath } = fixture(t);
   const directory = path.dirname(catalogPath);
-  fs.writeFileSync(catalogPath, JSON.stringify({ release }));
+  fs.writeFileSync(catalogPath, JSON.stringify({ release: standaloneRelease }));
   fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
   const src = path.join(directory, "src");
   fs.mkdirSync(src);
-  for (const name of ["update-catalog.ts", "parallel.ts"]) {
+  for (const name of ["update-catalog.ts", "parallel.ts", "lock.ts", "catalog.ts"]) {
     fs.copyFileSync(new URL(`../src/${name}`, import.meta.url), path.join(src, name));
   }
+  return { directory, catalogPath };
+}
+
+test("concurrent updater invocations read the catalog under the same lock", async (t) => {
+  const { directory, catalogPath } = cliFixture(t);
   fs.writeFileSync(
     path.join(directory, "mock-fetch.mjs"),
-    `globalThis.fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);`,
+    `import { setTimeout } from "node:timers/promises";
+globalThis.fetch = async () => {
+  await setTimeout(250);
+  return Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);
+};`,
   );
 
-  const result = spawnSync(process.execPath, ["--import", "./mock-fetch.mjs", "src/update-catalog.ts"], {
-    cwd: directory,
-    encoding: "utf8",
-    timeout: 5000,
-  });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Updated 1 package entry/);
+  const run = () =>
+    promisify(execFile)(process.execPath, ["--import", "./mock-fetch.mjs", "src/update-catalog.ts"], {
+      cwd: directory,
+      timeout: 10_000,
+    });
+  const outputs = (await Promise.all([run(), run()])).map(({ stdout }) => stdout);
+  assert.equal(outputs.filter((stdout) => stdout.includes("Updated 1 package entry")).length, 1);
+  assert.equal(outputs.filter((stdout) => stdout.includes("Updated 0 package entries")).length, 1);
   assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")), {
-    release: { ...release, revision: "v1.1.0", expectedCommit: resolved },
+    release: { ...standaloneRelease, revision: "v1.1.0", expectedCommit: resolved },
   });
+});
+
+test("terminating the updater stops the update and releases the lock", { timeout: 10_000 }, async (t) => {
+  const { directory, catalogPath } = cliFixture(t);
+  if (process.platform === "darwin") {
+    const fd = fs.openSync(path.join(directory, "lock-probe"), "a");
+    try {
+      const probe = spawnSync("/usr/bin/lockf", ["-t", "0", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
+      if (probe.status === 64) {
+        t.skip("requires file descriptor locking in macOS lockf");
+        return;
+      }
+      assert.equal(probe.status, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  const mock = path.join(directory, "mock-fetch.mjs");
+  fs.writeFileSync(
+    mock,
+    `import { writeFileSync } from "node:fs";
+import { setTimeout } from "node:timers/promises";
+globalThis.fetch = async () => {
+  writeFileSync("request-started", String(process.pid));
+  await setTimeout(5000);
+  throw new Error("Cancelled requests should never reach this point");
+};`,
+  );
+  const args = ["--import", "./mock-fetch.mjs", "src/update-catalog.ts"];
+  const processToStop = spawn(process.execPath, args, { cwd: directory, stdio: "ignore" });
+  t.after(() => processToStop.kill());
+  const ended = once(processToStop, "exit");
+  const deadline = Date.now() + 4000;
+  const ready = path.join(directory, "request-started");
+  while (!fs.existsSync(ready) && Date.now() < deadline) {
+    await setTimeout(25);
+  }
+  assert.equal(Number(fs.readFileSync(ready, "utf8")), processToStop.pid);
+  processToStop.kill("SIGTERM");
+  assert.deepEqual(await ended, [null, "SIGTERM"]);
+  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.revision, "v1.0.0");
+
+  fs.writeFileSync(
+    mock,
+    `globalThis.fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);`,
+  );
+  const next = await promisify(execFile)(process.execPath, args, { cwd: directory, timeout: 3000 });
+  assert.match(next.stdout, /Updated 1 package entry/);
 });

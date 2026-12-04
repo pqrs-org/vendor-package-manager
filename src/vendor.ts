@@ -2,21 +2,20 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import {
+  type FileMapping,
+  fileMappings,
+  type PackageCatalog,
+  packageDependencies,
+  packageRef,
+  repositoryPartPattern,
+  type VendorPackage,
+} from "./catalog.ts";
 import { type Command, runCommand } from "./command.ts";
 import { mapInParallel } from "./parallel.ts";
 import { beginPublication } from "./publication.ts";
 
-export type VendorPackage = {
-  repository: string;
-  revision: string;
-  expectedCommit: string;
-  dependencies?: string[];
-  files?: Record<string, string>;
-};
-
-type FileMapping = [source: string, destination: string];
-
-export type PackageCatalog = Record<string, VendorPackage>;
+export type { PackageCatalog, VendorPackage } from "./catalog.ts";
 export type { Command } from "./command.ts";
 export type ProgressReporter = (message: string) => void;
 
@@ -36,8 +35,6 @@ type RefreshOptions = {
 
 const fetchTimeoutMs = 120_000;
 const cacheLifetime = 30 * 24 * 60 * 60 * 1000;
-const namePattern = /^[a-z0-9_-][a-z0-9_.-]*$/i;
-const commitPattern = /^[a-f0-9]{40}$/;
 const cacheEntryPattern = /^[a-f0-9]{40}-[a-f0-9]{64}$/;
 const cacheWorkspacePrefix = ".pqrs-vendor-cache-";
 const cacheWorkspaceMarker = "vendor-cache-workspace";
@@ -58,7 +55,7 @@ function packagesInCopyOrder(catalog: PackageCatalog, packages: string[]): strin
       return;
     }
     selected.add(name);
-    for (const dependency of catalog[name].dependencies ?? []) {
+    for (const dependency of packageDependencies(catalog[name].dependencies, name)) {
       visit(dependency);
     }
   }
@@ -69,35 +66,11 @@ function packagesInCopyOrder(catalog: PackageCatalog, packages: string[]): strin
   return [...selected];
 }
 
-function relativeFilePath(value: unknown, field: "source" | "destination"): string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.includes("\0") ||
-    path.posix.isAbsolute(value) ||
-    value.split("/").includes("..")
-  ) {
-    throw new Error(`Invalid files ${field} path: ${JSON.stringify(value)}`);
-  }
-  return path.posix.normalize(value).replace(/\/$/, "");
-}
-
-function fileMappings(config: VendorPackage): FileMapping[] {
-  const files = config.files === undefined ? { include: "./" } : config.files;
-  if (!files || typeof files !== "object" || Array.isArray(files)) {
-    throw new Error("files must be an object mapping source paths to destination paths");
-  }
-  return Object.entries(files).map(([source, destination]) => [
-    relativeFilePath(source, "source"),
-    relativeFilePath(destination, "destination"),
-  ]);
-}
-
 function checkDirectories(root: string, directory: string, create: boolean) {
   let current = root;
   for (const part of [".", ...directory.split("/")]) {
     current = path.join(current, part);
-    const entry = existingEntry(current);
+    const entry = create ? existingEntry(current) : fs.lstatSync(current);
     if (!entry && create) {
       fs.mkdirSync(current);
     } else if (!entry?.isDirectory()) {
@@ -106,14 +79,34 @@ function checkDirectories(root: string, directory: string, create: boolean) {
   }
 }
 
+function checkExtractedPaths(files: string, paths: string[]) {
+  checkDirectories(files, ".", false);
+  for (const source of paths) {
+    checkDirectories(files, path.posix.dirname(source), false);
+    fs.lstatSync(path.join(files, source));
+  }
+}
+
+function hasExtractedPaths(files: string, paths: string[]): boolean {
+  try {
+    checkExtractedPaths(files, paths);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function fetchPackage(
   config: VendorPackage,
+  ref: string,
   directory: string,
   command: Command,
   report: PackageReporter,
 ): Promise<void> {
-  const { repository, revision, expectedCommit } = config;
-  const ref = commitPattern.test(revision) ? revision : `refs/tags/${revision}`;
+  const { repository, expectedCommit } = config;
   await command("git", ["init", "--bare", directory]);
   const repo = ["--no-replace-objects", "--git-dir", directory];
   report.status("Fetching", `Fetching ${repository} (${ref})`);
@@ -159,16 +152,8 @@ async function cachePackage(
   pending: Map<string, Promise<void>>,
   report: PackageReporter,
 ): Promise<string> {
-  const { repository, revision, expectedCommit } = config;
-  const parts = repository.split("/");
-  if (
-    parts.length !== 2 ||
-    !parts.every((part) => namePattern.test(part)) ||
-    !commitPattern.test(expectedCommit) ||
-    !/^[\w][\w./+-]*$/.test(revision)
-  ) {
-    throw new Error(`Invalid lock entry for ${name}`);
-  }
+  const { repository, expectedCommit } = config;
+  const ref = packageRef(config, name);
 
   const pathHash = createHash("sha256").update(JSON.stringify(paths)).digest("hex");
   const repositoryCache = path.join(cache, repository);
@@ -182,15 +167,13 @@ async function cachePackage(
   checkDirectories(cache, repository, true);
   const cached = existingEntry(entry);
   if (cached) {
-    if (
-      !cached.isDirectory() ||
-      !existingEntry(path.join(entry, "last-used"))?.isFile() ||
-      !existingEntry(path.join(entry, "files"))?.isDirectory()
-    ) {
+    if (!cached.isDirectory() || !existingEntry(path.join(entry, "last-used"))?.isFile()) {
       throw new Error(`Invalid vendor cache entry: ${entry}`);
     }
-    report.status("Cached", "Using cached files");
-    return entry;
+    if (hasExtractedPaths(path.join(entry, "files"), paths)) {
+      report.status("Cached", "Using cached files");
+      return entry;
+    }
   }
 
   async function populate() {
@@ -199,7 +182,7 @@ async function cachePackage(
       fs.writeFileSync(path.join(staging, cacheWorkspaceMarker), key);
       fs.mkdirSync(path.join(staging, "entry", "files"), { recursive: true });
       const directory = path.join(staging, "repository.git");
-      await fetchPackage(config, directory, command, report);
+      await fetchPackage(config, ref, directory, command, report);
       if (paths.length > 0) {
         report.status("Extracting", "Extracting files");
         const archive = path.join(staging, "package.tar");
@@ -217,12 +200,13 @@ async function cachePackage(
         ]);
         const files = path.join(staging, "entry", "files");
         await command("tar", ["-xf", archive, "-C", files]);
-        for (const source of paths) {
-          checkDirectories(files, path.posix.dirname(source), false);
-          fs.lstatSync(path.join(files, source));
-        }
+        checkExtractedPaths(files, paths);
       }
       fs.writeFileSync(path.join(staging, "entry", "last-used"), "");
+      if (cached) {
+        // Replace the incomplete entry only after the fresh extraction has been verified.
+        fs.renameSync(entry, path.join(staging, "incomplete-entry"));
+      }
       fs.renameSync(path.join(staging, "entry"), entry);
     } finally {
       fs.rmSync(staging, { recursive: true, force: true });
@@ -277,7 +261,7 @@ function existingEntry(name: string) {
 function canonicalPath(name: string): string {
   const absolute = path.resolve(name);
   if (existingEntry(absolute)) {
-    return fs.realpathSync(absolute);
+    return fs.realpathSync.native(absolute);
   }
   return path.join(canonicalPath(path.dirname(absolute)), path.basename(absolute));
 }
@@ -296,7 +280,7 @@ function checkedOutput(requested: string, cache: string): string {
   // Check cache containment in both directions because publication replaces the output tree
   // and cache cleanup can remove anything stored under an expired entry.
   if (
-    containsPath(output, fs.realpathSync(process.cwd())) ||
+    containsPath(output, fs.realpathSync.native(process.cwd())) ||
     containsPath(output, cache) ||
     containsPath(cache, output)
   ) {
@@ -313,8 +297,8 @@ function pruneCache(cache: string) {
       .filter((entry) => entry.isDirectory() && pattern.test(entry.name))
       .map((entry) => path.join(parent, entry.name));
 
-  for (const owner of directories(cache, namePattern)) {
-    for (const repository of directories(owner, namePattern)) {
+  for (const owner of directories(cache, repositoryPartPattern)) {
+    for (const repository of directories(owner, repositoryPartPattern)) {
       for (const entry of directories(repository, cacheEntryPattern)) {
         const lastUsed = existingEntry(path.join(entry, "last-used"));
         if (lastUsed?.isFile() && lastUsed.mtimeMs < cutoff) {
@@ -351,7 +335,7 @@ export async function refreshVendor(
       report?.(`    ${name} depends on ${dependencies.join(", ")}`);
     }
   }
-  const packagesToPrepare = selected.map((name) => ({ name, mappings: fileMappings(catalog[name]) }));
+  const packagesToPrepare = selected.map((name) => ({ name, mappings: fileMappings(catalog[name].files) }));
   const packageCount = `${selected.length} package${selected.length === 1 ? "" : "s"}`;
 
   const requested = path.resolve(destination);
@@ -359,12 +343,12 @@ export async function refreshVendor(
     throw new Error("The vendor output cannot be a filesystem root");
   }
   const cachePath = canonicalPath(options.cache);
-  const parent = fs.realpathSync(path.dirname(requested));
+  const parent = fs.realpathSync.native(path.dirname(requested));
   const normalizedOutput = path.join(parent, path.basename(requested));
   checkedOutput(normalizedOutput, cachePath);
   fs.mkdirSync(cachePath, { recursive: true });
   // Recheck after creation in case the filesystem resolves a differently cased path to the same directory.
-  const cache = fs.realpathSync(cachePath);
+  const cache = fs.realpathSync.native(cachePath);
   const output = checkedOutput(normalizedOutput, cache);
 
   const publication = beginPublication(output);

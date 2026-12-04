@@ -99,6 +99,14 @@ export async function runCommand(executable: string, args: string[], options?: C
   }
   const operation = execFileAsync(executable, args, { env });
   operation.child.stdin?.end();
-  const { stdout } = await operation;
-  return stdout.trim();
+  const stopChild = () => operation.child.kill();
+  process.once("SIGINT", stopChild);
+  process.once("SIGTERM", stopChild);
+  try {
+    const { stdout } = await operation;
+    return stdout.trim();
+  } finally {
+    process.off("SIGINT", stopChild);
+    process.off("SIGTERM", stopChild);
+  }
 }
