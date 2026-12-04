@@ -11,13 +11,19 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCatalog, type VendorPackage } from "./catalog.ts";
+import { fileMappings, parseCatalog, type VendorPackage } from "./catalog.ts";
 import { lockHeldArgument, runLockedScript } from "./lock.ts";
 import { mapInParallel } from "./parallel.ts";
 import type { ProgressReporter } from "./vendor.ts";
 
 const commitPattern = /^[a-f0-9]{40}$/i;
 const tagPattern = /^[\w][\w./+-]*$/;
+
+type GitTreeEntry = {
+  path: string;
+  type: "blob" | "tree" | "commit";
+  sha: string;
+};
 
 type Options = {
   token?: string;
@@ -85,6 +91,38 @@ export async function updateCatalogFile(
     return { ...entry, revision, expectedCommit: commit };
   }
 
+  async function verifySources(entry: VendorPackage) {
+    const { repository, revision, expectedCommit } = entry;
+    const endpoint = `/repos/${repository}/git/trees`;
+    const sources = new Set(fileMappings(entry.files).map(([source]) => source));
+    const trees = new Map<string, GitTreeEntry[]>();
+
+    for (const source of sources) {
+      if (source === ".") {
+        continue;
+      }
+      const components = source.split("/");
+      let treeSha = expectedCommit;
+      for (const [index, component] of components.entries()) {
+        let tree = trees.get(treeSha);
+        if (!tree) {
+          const result = await getJson<{ tree?: GitTreeEntry[]; truncated?: boolean }>(`${endpoint}/${treeSha}`);
+          if (!Array.isArray(result.tree) || result.truncated) {
+            throw new Error(`Could not verify source paths in ${repository} at ${revision}`);
+          }
+          tree = result.tree;
+          trees.set(treeSha, tree);
+        }
+        const item = tree.find((candidate) => candidate.path === component);
+        const isParent = index + 1 < components.length;
+        if (!item || (isParent && (item.type !== "tree" || !commitPattern.test(item.sha)))) {
+          throw new Error(`Source path ${source} is missing in ${repository} at ${revision}`);
+        }
+        treeSha = item.sha;
+      }
+    }
+  }
+
   const entries = Object.entries(catalog);
   report?.("==> Checking package revisions on GitHub");
   const messages: string[] = [];
@@ -96,6 +134,9 @@ export async function updateCatalogFile(
       const updated = await resolveRevision(entry);
       if (updated.revision === entry.revision && updated.expectedCommit === entry.expectedCommit) {
         return undefined;
+      }
+      if (updated.expectedCommit !== entry.expectedCommit) {
+        await verifySources(updated);
       }
       detail = `\n    ${entry.revision} -> ${updated.revision}`;
       return updated;

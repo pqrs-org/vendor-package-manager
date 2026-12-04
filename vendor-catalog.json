@@ -4,8 +4,8 @@
     "revision": "asio-1-39-0",
     "expectedCommit": "190a8d8daf1cc62909b4e0c72ff491ba264ca98e",
     "files": {
-      "asio/include/asio.hpp": "include/asio.hpp",
-      "asio/include/asio": "include/asio"
+      "include/asio.hpp": "include/asio.hpp",
+      "include/asio": "include/asio"
     }
   },
   "cxxopts": {

@@ -491,6 +491,48 @@ function interruptedPublication(output: string) {
   return { backup, workspace };
 }
 
+test("a read-only backup does not block a successful update or the next refresh", async (t) => {
+  if (process.getuid?.() === 0) {
+    t.skip("requires ordinary filesystem permissions");
+    return;
+  }
+  const f = fixture(t);
+  const parent = path.dirname(f.output);
+  const readOnly = path.join(f.output, "read-only");
+  fs.mkdirSync(readOnly, { recursive: true });
+  fs.writeFileSync(path.join(readOnly, "previous"), "previous files");
+  fs.chmodSync(readOnly, 0o500);
+  const warnings = t.mock.method(console, "warn", () => {});
+  const workspaces = () =>
+    fs
+      .readdirSync(parent)
+      .filter((name) => name.startsWith(".pqrs-vendor-"))
+      .map((name) => path.join(parent, name));
+
+  try {
+    await refreshVendor(catalog, f.output, ["child"], f);
+    assert.equal(fs.readFileSync(path.join(f.output, "include/child.hpp"), "utf8"), "content");
+    const [workspace] = workspaces();
+    assert(workspace);
+    const backup = path.join(workspace, "backup/read-only");
+    assert.equal(fs.readFileSync(path.join(backup, "previous"), "utf8"), "previous files");
+    assert(fs.existsSync(path.join(workspace, "vendor-output")));
+
+    await refreshVendor(catalog, f.output, ["child"], f);
+    assert.equal(warnings.mock.callCount(), 2);
+
+    fs.chmodSync(backup, 0o700);
+    await refreshVendor(catalog, f.output, ["child"], f);
+    assert.deepEqual(workspaces(), []);
+  } finally {
+    for (const directory of [readOnly, ...workspaces().map((workspace) => path.join(workspace, "backup/read-only"))]) {
+      if (fs.existsSync(directory)) {
+        fs.chmodSync(directory, 0o700);
+      }
+    }
+  }
+});
+
 test("recovers an interrupted publication before attempting the next refresh", async (t) => {
   const f = fixture(t);
   const { workspace } = interruptedPublication(f.output);
@@ -499,6 +541,26 @@ test("recovers an interrupted publication before attempting the next refresh", a
   await assert.rejects(() => refreshVendor(catalog, f.output, ["parent"], f), /Git commit mismatch/);
   assert.equal(fs.readFileSync(path.join(f.output, "existing"), "utf8"), "previous files");
   assert.equal(fs.existsSync(workspace), false);
+});
+
+test("recovers a differently cased output only when both names refer to the same filesystem path", async (t) => {
+  const f = fixture(t);
+  const parent = path.dirname(f.output);
+  const alias = path.join(parent, "VENDOR");
+  fs.mkdirSync(path.join(parent, "case-probe"));
+  const samePath = fs.existsSync(path.join(parent, "CASE-PROBE"));
+  const { backup, workspace } = interruptedPublication(f.output);
+  f.setCommit("2".repeat(40));
+
+  await assert.rejects(() => refreshVendor(catalog, alias, ["parent"], f), /Git commit mismatch/);
+  if (samePath) {
+    assert.equal(fs.readFileSync(path.join(alias, "existing"), "utf8"), "previous files");
+    assert(fs.readdirSync(parent).includes(path.basename(f.output)));
+    assert.equal(fs.existsSync(workspace), false);
+  } else {
+    assert.equal(fs.existsSync(alias), false);
+    assert.equal(fs.readFileSync(path.join(backup, "existing"), "utf8"), "previous files");
+  }
 });
 
 test("keeps the backup if the output was recreated after an interrupted publication", async (t) => {

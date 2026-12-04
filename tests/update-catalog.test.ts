@@ -21,6 +21,19 @@ const release = {
 } satisfies PackageCatalog[string];
 const branch = { repository: "example/branch", revision: initial, expectedCommit: initial };
 const standaloneRelease = { ...release, dependencies: [] };
+const includeTree = "3".repeat(40);
+const releaseTrees: Record<string, unknown> = {
+  [`/repos/example/release/git/trees/${resolved}`]: {
+    tree: [{ path: "include", type: "tree", sha: includeTree }],
+  },
+  [`/repos/example/release/git/trees/${includeTree}`]: {
+    tree: [{ path: "example.hpp", type: "blob", sha: initial }],
+  },
+};
+const releaseResponses: Record<string, unknown> = {
+  ...releaseTrees,
+  "/repos/example/release/tags": [{ name: "v1.1.0", commit: { sha: resolved } }],
+};
 
 function fixture(t: TestContext) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), "vendor-catalog-test-"));
@@ -41,6 +54,12 @@ test("tracks tags and default branches while preserving package metadata", async
     assert.equal(url.origin, "https://api.github.com");
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer unit-token");
     requests.push(url.pathname);
+    if (Object.hasOwn(releaseTrees, url.pathname)) {
+      return Response.json(releaseTrees[url.pathname]);
+    }
+    if (url.pathname === `/repos/example/branch/git/trees/${resolved}`) {
+      return Response.json({ tree: [{ path: "include", type: "tree", sha: includeTree }] });
+    }
     if (url.pathname === "/repos/example/release/tags") {
       assert.equal(url.searchParams.get("per_page"), "1");
       await setImmediate();
@@ -68,7 +87,14 @@ test("tracks tags and default branches while preserving package metadata", async
     "==> [1/2] release (example/release)\n    v1.0.0 -> v1.1.0",
     `==> [2/2] branch (example/branch)\n    ${initial} -> ${resolved}`,
   ]);
-  assert.deepEqual(requests, ["/repos/example/release/tags", "/repos/example/branch", "/repos/example/branch/commits"]);
+  assert.deepEqual(requests, [
+    "/repos/example/release/tags",
+    "/repos/example/branch",
+    "/repos/example/branch/commits",
+    `/repos/example/branch/git/trees/${resolved}`,
+    `/repos/example/release/git/trees/${resolved}`,
+    `/repos/example/release/git/trees/${includeTree}`,
+  ]);
   assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")), {
     release: { ...release, revision: "v1.1.0", expectedCommit: resolved },
     branch: { ...branch, revision: resolved, expectedCommit: resolved },
@@ -105,7 +131,11 @@ test("waits for in-flight requests and keeps the catalog intact after a GitHub f
   const { catalogPath, original } = fixture(t);
   let finished = false;
   const fetcher: typeof fetch = async (input) => {
-    if (new URL(String(input)).pathname.endsWith("/tags")) {
+    const pathname = new URL(String(input)).pathname;
+    if (Object.hasOwn(releaseTrees, pathname)) {
+      return Response.json(releaseTrees[pathname]);
+    }
+    if (pathname.endsWith("/tags")) {
       await setImmediate();
       finished = true;
       return Response.json([{ name: "v1.1.0", commit: { sha: resolved } }]);
@@ -115,6 +145,26 @@ test("waits for in-flight requests and keeps the catalog intact after a GitHub f
 
   await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), /GitHub API 403 .*rate limit exceeded/);
   assert.equal(finished, true);
+  assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
+});
+
+test("leaves the catalog unchanged when a source path disappears in the new revision", async (t) => {
+  const { catalogPath } = fixture(t);
+  const original = JSON.stringify({ release: standaloneRelease });
+  fs.writeFileSync(catalogPath, original);
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    return Response.json(
+      url.pathname === `/repos/example/release/git/trees/${includeTree}`
+        ? { tree: [] }
+        : releaseResponses[url.pathname],
+    );
+  };
+
+  await assert.rejects(
+    updateCatalogFile(catalogPath, { fetcher }),
+    /Source path include\/example\.hpp is missing in example\/release at v1\.1\.0/,
+  );
   assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
 });
 
@@ -148,7 +198,7 @@ test("updates the target of a catalog symlink", async (t) => {
   fs.writeFileSync(catalogPath, JSON.stringify({ release: standaloneRelease }));
   const alias = path.join(path.dirname(catalogPath), "catalog-link.json");
   fs.symlinkSync(catalogPath, alias);
-  const fetcher: typeof fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: resolved } }]);
+  const fetcher: typeof fetch = async (input) => Response.json(releaseResponses[new URL(String(input)).pathname]);
 
   assert.equal(await updateCatalogFile(alias, { fetcher }), 1);
   assert.equal(fs.readlinkSync(alias), catalogPath);
@@ -173,9 +223,10 @@ test("concurrent updater invocations read the catalog under the same lock", asyn
   fs.writeFileSync(
     path.join(directory, "mock-fetch.mjs"),
     `import { setTimeout } from "node:timers/promises";
-globalThis.fetch = async () => {
-  await setTimeout(250);
-  return Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);
+const responses = ${JSON.stringify(releaseResponses)};
+globalThis.fetch = async (url) => {
+  if (url.pathname.endsWith("/tags")) await setTimeout(250);
+  return Response.json(responses[url.pathname]);
 };`,
   );
 
@@ -235,7 +286,8 @@ globalThis.fetch = async () => {
 
   fs.writeFileSync(
     mock,
-    `globalThis.fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);`,
+    `const responses = ${JSON.stringify(releaseResponses)};
+globalThis.fetch = async (url) => Response.json(responses[url.pathname]);`,
   );
   const next = await promisify(execFile)(process.execPath, args, { cwd: directory, timeout: 3000 });
   assert.match(next.stdout, /Updated 1 package entry/);
