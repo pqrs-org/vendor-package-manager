@@ -36,9 +36,7 @@ The cache contains extracted files under `$XDG_CACHE_HOME/pqrs-vendor-package-ma
 If `XDG_CACHE_HOME` is unset, empty, or relative, the cache goes under `$HOME/.cache/pqrs-vendor-package-manager/`.
 After a successful vendor update, the CLI removes entries that have been unused for more than 30 days.
 Using cached files in a vendor update renews their last-used time.
-Cleanup only applies to the current cache directory.
-If you used the old `vendor-package-manager` cache directory, you can delete it manually.
-To clear the entire current cache, remove the `pqrs-vendor-package-manager` cache directory
+To clear the entire cache, remove the `pqrs-vendor-package-manager` cache directory
 while no vendor update is running.
 The next run recreates it as needed.
 
