@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -117,4 +118,32 @@ test("rejects an invalid commit without replacing the catalog", async (t) => {
   const fetcher: typeof fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: "not-a-commit" } }]);
   await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), /Could not resolve a commit/);
   assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
+});
+
+test("running the catalog updater as a script updates the catalog", (t) => {
+  const { catalogPath } = fixture(t);
+  const directory = path.dirname(catalogPath);
+  fs.writeFileSync(catalogPath, JSON.stringify({ release }));
+  fs.writeFileSync(path.join(directory, "package.json"), '{"type":"module"}');
+  const src = path.join(directory, "src");
+  fs.mkdirSync(src);
+  for (const name of ["update-catalog.ts", "parallel.ts"]) {
+    fs.copyFileSync(new URL(`../src/${name}`, import.meta.url), path.join(src, name));
+  }
+  fs.writeFileSync(
+    path.join(directory, "mock-fetch.mjs"),
+    `globalThis.fetch = async () => Response.json([{ name: "v1.1.0", commit: { sha: "${resolved}" } }]);`,
+  );
+
+  const result = spawnSync(process.execPath, ["--import", "./mock-fetch.mjs", "src/update-catalog.ts"], {
+    cwd: directory,
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Updated 1 package entry/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")), {
+    release: { ...release, revision: "v1.1.0", expectedCommit: resolved },
+  });
 });

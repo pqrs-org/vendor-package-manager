@@ -10,11 +10,34 @@ export type Command = (executable: string, args: string[], options?: CommandOpti
 
 const execFileAsync = promisify(execFile);
 const outputLimit = 64 * 1024;
+let gitLocalVariables: Promise<string[]> | undefined;
 
-function runWithTimeout(executable: string, args: string[], { onStderr, timeoutMs }: CommandOptions): Promise<string> {
+async function commandEnvironment(executable: string): Promise<NodeJS.ProcessEnv> {
+  if (executable !== "git") {
+    return process.env;
+  }
+
+  // Hooks can export repository-local paths even when Git is invoked with an explicit --git-dir.
+  gitLocalVariables ??= execFileAsync("git", ["rev-parse", "--local-env-vars"]).then(({ stdout }) =>
+    stdout.trim().split(/\r?\n/),
+  );
+  const env = { ...process.env };
+  for (const name of await gitLocalVariables) {
+    delete env[name];
+  }
+  delete env.GIT_QUARANTINE_PATH;
+  return env;
+}
+
+function runWithTimeout(
+  executable: string,
+  args: string[],
+  { onStderr, timeoutMs }: CommandOptions,
+  env: NodeJS.ProcessEnv,
+): Promise<string> {
   const child = spawn(executable, args, {
     detached: true,
-    env: onStderr ? { ...process.env, LC_ALL: "C" } : process.env,
+    env: onStderr ? { ...env, LC_ALL: "C" } : env,
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";
@@ -70,10 +93,11 @@ function runWithTimeout(executable: string, args: string[], { onStderr, timeoutM
 }
 
 export async function runCommand(executable: string, args: string[], options?: CommandOptions): Promise<string> {
+  const env = await commandEnvironment(executable);
   if (options) {
-    return runWithTimeout(executable, args, options);
+    return runWithTimeout(executable, args, options, env);
   }
-  const operation = execFileAsync(executable, args);
+  const operation = execFileAsync(executable, args, { env });
   operation.child.stdin?.end();
   const { stdout } = await operation;
   return stdout.trim();

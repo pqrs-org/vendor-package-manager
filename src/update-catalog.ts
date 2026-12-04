@@ -1,4 +1,13 @@
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mapInParallel } from "./parallel.ts";
@@ -128,7 +137,16 @@ export async function updateCatalogFile(
   return updatedCount;
 }
 
-if (import.meta.main) {
+function isMainModule(): boolean {
+  if (import.meta.main !== undefined) {
+    return import.meta.main;
+  }
+
+  const entry = process.argv[1];
+  return entry !== undefined && existsSync(entry) && realpathSync(entry) === fileURLToPath(import.meta.url);
+}
+
+if (isMainModule()) {
   try {
     const catalogPath = fileURLToPath(new URL("../vendor-catalog.json", import.meta.url));
     const updated = await updateCatalogFile(catalogPath, { token: process.env.GITHUB_TOKEN, report: console.log });
