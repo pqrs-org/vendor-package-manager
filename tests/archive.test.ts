@@ -91,3 +91,32 @@ test("rejects a mismatched archive before extraction or replacement", async (t) 
   assert.deepEqual(fs.readdirSync(f.output), ["existing.txt"]);
   assert.deepEqual(fs.readdirSync(path.join(f.cache, ".archives", "sha256")), []);
 });
+
+test("prunes expired archive workspaces left with read-only directories", async (t) => {
+  const f = fixture(t);
+  const archives = path.join(f.cache, ".archives", "sha256");
+  const expired = path.join(archives, ".pqrs-vendor-cache-interrupted");
+  const unowned = path.join(archives, ".pqrs-vendor-cache-unowned");
+  const marker = path.join(expired, "vendor-cache-workspace");
+  const digest = "1".repeat(64);
+  fs.mkdirSync(expired, { recursive: true });
+  fs.writeFileSync(marker, `${digest}-${digest}`);
+  fs.utimesSync(marker, 0, 0);
+  const readOnlyDirectories = [expired, unowned].map((workspace) => path.join(workspace, "extracted", "include"));
+  try {
+    for (const directory of readOnlyDirectories) {
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, "pkg.h"), "header");
+      fs.chmodSync(directory, 0o500);
+    }
+    await refreshVendor(f.catalog, f.output, ["pkg"], f);
+    assert.equal(fs.existsSync(expired), false);
+    assert.equal(fs.statSync(readOnlyDirectories[1]).mode & 0o777, 0o500);
+  } finally {
+    for (const directory of readOnlyDirectories) {
+      if (fs.existsSync(directory)) {
+        fs.chmodSync(directory, 0o700);
+      }
+    }
+  }
+});

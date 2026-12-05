@@ -398,9 +398,9 @@ function pruneCache(cache: string) {
   const sources = directories(cache, repositoryPartPattern).flatMap((owner) =>
     directories(owner, repositoryPartPattern).map((directory) => ({ directory, pattern: gitCacheEntryPattern })),
   );
-  const archives = path.join(cache, ".archives");
-  if (existingEntry(archives)?.isDirectory() && existingEntry(path.join(cache, archiveCache))?.isDirectory()) {
-    sources.push({ directory: path.join(cache, archiveCache), pattern: archiveCacheEntryPattern });
+  const archives = path.join(cache, archiveCache);
+  if (existingEntry(path.dirname(archives))?.isDirectory() && existingEntry(archives)?.isDirectory()) {
+    sources.push({ directory: archives, pattern: archiveCacheEntryPattern });
   }
   for (const { directory, pattern } of sources) {
     for (const entry of directories(directory, pattern)) {
@@ -413,6 +413,13 @@ function pruneCache(cache: string) {
       const marker = path.join(workspace, cacheWorkspaceMarker);
       const stat = existingEntry(marker);
       if (stat?.isFile() && stat.mtimeMs < cutoff && pattern.test(fs.readFileSync(marker, "utf8"))) {
+        if (directory === archives) {
+          // An interrupted extraction may have left directories with their original tar modes.
+          const extracted = path.join(workspace, "extracted");
+          if (existingEntry(extracted)?.isDirectory()) {
+            makeArchiveDirectoriesWritable(extracted);
+          }
+        }
         fs.rmSync(workspace, { recursive: true });
       }
     }
