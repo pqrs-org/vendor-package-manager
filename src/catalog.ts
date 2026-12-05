@@ -1,9 +1,21 @@
 import path from "node:path";
 
-export type VendorPackage = {
+export type GitHubSource = {
+  type: "github";
   repository: string;
   revision: string;
   expectedCommit: string;
+};
+
+export type ArchiveSource = {
+  type: "archive";
+  url: string;
+  sha256: string;
+  stripComponents?: number;
+};
+
+export type VendorPackage = {
+  source: GitHubSource | ArchiveSource;
   dependencies?: string[];
   files?: Record<string, string>;
 };
@@ -13,6 +25,7 @@ export type FileMapping = [source: string, destination: string];
 export type PackageCatalog = Record<string, VendorPackage>;
 export const repositoryPartPattern = /^[a-z0-9_-][a-z0-9_.-]*$/i;
 const commitPattern = /^[a-f0-9]{40}$/;
+const sha256Pattern = /^[a-f0-9]{64}$/;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -74,16 +87,51 @@ export function packageRef(entry: Record<string, unknown>, name: string): string
   return commitPinned ? normalizedRevision : `refs/tags/${revision}`;
 }
 
+export function archiveUrl(raw: string): URL {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.username || url.password || url.hash) {
+    throw new Error("Expected an HTTPS archive URL without credentials or a fragment");
+  }
+  return url;
+}
+
+export function checkArchiveSource(source: Record<string, unknown>, name: string): void {
+  const { url, sha256, stripComponents } = source;
+  if (
+    typeof url !== "string" ||
+    typeof sha256 !== "string" ||
+    !sha256Pattern.test(sha256) ||
+    (stripComponents !== undefined &&
+      (typeof stripComponents !== "number" || !Number.isSafeInteger(stripComponents) || stripComponents < 0))
+  ) {
+    throw new Error(`Invalid archive source for ${name}`);
+  }
+  try {
+    archiveUrl(url);
+  } catch {
+    throw new Error(`Invalid HTTPS archive URL for ${name}`);
+  }
+}
+
 export function parseCatalog(contents: string): PackageCatalog {
   const catalog: unknown = JSON.parse(contents);
   if (!isObject(catalog)) {
     throw new Error("The vendor catalog must be an object of packages");
   }
   for (const [name, entry] of Object.entries(catalog)) {
-    if (!isObject(entry)) {
+    if (!isObject(entry) || !isObject(entry.source)) {
       throw new Error(`Invalid catalog entry for ${name}`);
     }
-    packageRef(entry, name);
+    switch (entry.source.type) {
+      case "github":
+        packageRef(entry.source, name);
+        break;
+      case "archive":
+        checkArchiveSource(entry.source, name);
+        break;
+      default:
+        throw new Error(`Unknown catalog source type for ${name}`);
+    }
     fileMappings(entry.files);
     for (const dependency of packageDependencies(entry.dependencies, name)) {
       if (!Object.hasOwn(catalog, dependency)) {

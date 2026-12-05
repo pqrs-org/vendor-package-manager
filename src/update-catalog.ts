@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fileMappings, parseCatalog, type VendorPackage } from "./catalog.ts";
+import { fileMappings, type GitHubSource, parseCatalog, type VendorPackage } from "./catalog.ts";
 import { lockHeldArgument, runLockedScript } from "./lock.ts";
 import { mapInParallel } from "./parallel.ts";
 import type { ProgressReporter } from "./vendor.ts";
@@ -57,8 +57,8 @@ export async function updateCatalogFile(
     return (await response.json()) as T;
   }
 
-  async function resolveRevision(entry: VendorPackage): Promise<VendorPackage> {
-    const { repository, revision: previousRevision, expectedCommit } = entry;
+  async function resolveRevision(source: GitHubSource): Promise<GitHubSource> {
+    const { repository, revision: previousRevision, expectedCommit } = source;
     const endpoint = `/repos/${repository}`;
     let revision: string | undefined;
     let commit: string | undefined;
@@ -88,13 +88,13 @@ export async function updateCatalogFile(
     if (revision === previousRevision && commit !== expectedCommit) {
       throw new Error(`Git tag ${revision} moved for ${repository}. Expected ${expectedCommit}, got ${commit}`);
     }
-    return { ...entry, revision, expectedCommit: commit };
+    return { ...source, revision, expectedCommit: commit };
   }
 
-  async function verifySources(entry: VendorPackage) {
-    const { repository, revision, expectedCommit } = entry;
+  async function verifySources(source: GitHubSource, files: VendorPackage["files"]) {
+    const { repository, revision, expectedCommit } = source;
     const endpoint = `/repos/${repository}/git/trees`;
-    const sources = new Set(fileMappings(entry.files).map(([source]) => source));
+    const sources = new Set(fileMappings(files).map(([source]) => source));
     const trees = new Map<string, GitTreeEntry[]>();
 
     for (const source of sources) {
@@ -123,23 +123,25 @@ export async function updateCatalogFile(
     }
   }
 
-  const entries = Object.entries(catalog);
+  const entries = Object.entries(catalog).flatMap(([name, entry]) =>
+    entry.source.type === "github" ? [{ name, entry, source: entry.source }] : [],
+  );
   report?.("==> Checking package revisions on GitHub");
   const messages: string[] = [];
   let nextMessage = 0;
-  const resolved = await mapInParallel(entries, async ([name, entry], index) => {
-    const title = `==> [${index + 1}/${entries.length}] ${name} (${entry.repository})`;
+  const resolved = await mapInParallel(entries, async ({ name, entry, source }, index) => {
+    const title = `==> [${index + 1}/${entries.length}] ${name} (${source.repository})`;
     let detail = "";
     try {
-      const updated = await resolveRevision(entry);
-      if (updated.revision === entry.revision && updated.expectedCommit === entry.expectedCommit) {
+      const updated = await resolveRevision(source);
+      if (updated.revision === source.revision && updated.expectedCommit === source.expectedCommit) {
         return undefined;
       }
-      if (updated.expectedCommit !== entry.expectedCommit) {
-        await verifySources(updated);
+      if (updated.expectedCommit !== source.expectedCommit) {
+        await verifySources(updated, entry.files);
       }
-      detail = `\n    ${entry.revision} -> ${updated.revision}`;
-      return updated;
+      detail = `\n    ${source.revision} -> ${updated.revision}`;
+      return { ...entry, source: updated };
     } catch (error) {
       detail = "\n    Check failed";
       throw error;
@@ -156,7 +158,7 @@ export async function updateCatalogFile(
   let updatedCount = 0;
   for (const [index, updated] of resolved.entries()) {
     if (updated) {
-      catalog[entries[index][0]] = updated;
+      catalog[entries[index].name] = updated;
       ++updatedCount;
     }
   }

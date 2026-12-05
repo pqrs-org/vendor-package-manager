@@ -10,11 +10,14 @@ import { parseCatalog } from "../src/catalog.ts";
 import { type Command, cacheDirectory, type PackageCatalog, refreshVendor } from "../src/vendor.ts";
 
 const pinned = "1".repeat(40);
-const catalog: PackageCatalog = {
-  parent: { repository: "example/parent", revision: "v1.0.0", expectedCommit: pinned, dependencies: ["child"] },
-  child: { repository: "example/child", revision: pinned, expectedCommit: pinned },
-  unused: { repository: "example/unused", revision: pinned, expectedCommit: pinned },
-};
+const catalog = {
+  parent: {
+    source: { type: "github", repository: "example/parent", revision: "v1.0.0", expectedCommit: pinned },
+    dependencies: ["child"],
+  },
+  child: { source: { type: "github", repository: "example/child", revision: pinned, expectedCommit: pinned } },
+  unused: { source: { type: "github", repository: "example/unused", revision: pinned, expectedCommit: pinned } },
+} satisfies PackageCatalog;
 
 function fixture(t: TestContext) {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), "vendor-manager-test-")));
@@ -109,7 +112,10 @@ test("installs only selected packages and their dependencies, and reuses the cac
 test("normalizes a commit revision and rejects a conflicting pin before reusing cached files", async (t) => {
   const f = fixture(t);
   const commit = "ab".repeat(20);
-  const child = { ...catalog.child, revision: commit.toUpperCase(), expectedCommit: commit };
+  const child = {
+    ...catalog.child,
+    source: { ...catalog.child.source, revision: commit.toUpperCase(), expectedCommit: commit },
+  };
   f.setCommit(commit);
 
   await refreshVendor({ child }, f.output, ["child"], f);
@@ -117,7 +123,7 @@ test("normalizes a commit revision and rejects a conflicting pin before reusing 
 
   f.calls.length = 0;
   await assert.rejects(
-    () => refreshVendor({ child: { ...child, revision: pinned } }, f.output, ["child"], f),
+    () => refreshVendor({ child: { ...child, source: { ...child.source, revision: pinned } } }, f.output, ["child"], f),
     /Commit revision does not match expectedCommit/,
   );
   assert.equal(f.calls.length, 0);

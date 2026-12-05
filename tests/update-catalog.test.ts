@@ -13,13 +13,13 @@ import type { PackageCatalog } from "../src/vendor.ts";
 const initial = "1".repeat(40);
 const resolved = "2".repeat(40);
 const release = {
-  repository: "example/release",
-  revision: "v1.0.0",
-  expectedCommit: initial,
+  source: { type: "github", repository: "example/release", revision: "v1.0.0", expectedCommit: initial },
   dependencies: ["branch"],
   files: { "include/example.hpp": "include/example.hpp" },
 } satisfies PackageCatalog[string];
-const branch = { repository: "example/branch", revision: initial, expectedCommit: initial };
+const branch = {
+  source: { type: "github", repository: "example/branch", revision: initial, expectedCommit: initial },
+} satisfies PackageCatalog[string];
 const standaloneRelease = { ...release, dependencies: [] };
 const includeTree = "3".repeat(40);
 const releaseTrees: Record<string, unknown> = {
@@ -96,8 +96,8 @@ test("tracks tags and default branches while preserving package metadata", async
     `/repos/example/release/git/trees/${includeTree}`,
   ]);
   assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")), {
-    release: { ...release, revision: "v1.1.0", expectedCommit: resolved },
-    branch: { ...branch, revision: resolved, expectedCommit: resolved },
+    release: { ...release, source: { ...release.source, revision: "v1.1.0", expectedCommit: resolved } },
+    branch: { ...branch, source: { ...branch.source, revision: resolved, expectedCommit: resolved } },
   });
 });
 
@@ -105,7 +105,10 @@ test("limits concurrent GitHub requests to four", async (t) => {
   const { catalogPath } = fixture(t);
   const names = ["a", "b", "c", "d", "e", "f"];
   const catalog = Object.fromEntries(
-    names.map((name) => [name, { ...standaloneRelease, repository: `example/${name}` }]),
+    names.map((name) => [
+      name,
+      { ...standaloneRelease, source: { ...standaloneRelease.source, repository: `example/${name}` } },
+    ]),
   );
   fs.writeFileSync(catalogPath, JSON.stringify(catalog));
   let active = 0;
@@ -114,15 +117,44 @@ test("limits concurrent GitHub requests to four", async (t) => {
     peak = Math.max(peak, ++active);
     await setImmediate();
     --active;
-    return Response.json([{ name: release.revision, commit: { sha: initial } }]);
+    return Response.json([{ name: release.source.revision, commit: { sha: initial } }]);
   };
   assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 0);
   assert.equal(peak, 4);
 });
 
+test("updates GitHub entries while preserving manually pinned archives", async (t) => {
+  const { catalogPath } = fixture(t);
+  const archive = {
+    source: {
+      type: "archive",
+      url: "https://releases.example/pkg.tar.xz",
+      sha256: "b".repeat(64),
+      stripComponents: 1,
+    },
+  };
+  fs.writeFileSync(catalogPath, JSON.stringify({ archive, release: standaloneRelease }));
+  const requests: string[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, "https://api.github.com");
+    requests.push(url.pathname);
+    assert(Object.hasOwn(releaseResponses, url.pathname));
+    return Response.json(releaseResponses[url.pathname]);
+  };
+  assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 1);
+  assert.deepEqual(requests, [
+    "/repos/example/release/tags",
+    `/repos/example/release/git/trees/${resolved}`,
+    `/repos/example/release/git/trees/${includeTree}`,
+  ]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")).archive, archive);
+});
+
 test("rejects a moved tag and keeps the catalog intact", async (t) => {
   const { catalogPath, original } = fixture(t);
-  const fetcher: typeof fetch = async () => Response.json([{ name: release.revision, commit: { sha: resolved } }]);
+  const fetcher: typeof fetch = async () =>
+    Response.json([{ name: release.source.revision, commit: { sha: resolved } }]);
   await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), /Git tag v1\.0\.0 moved/);
   assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
 });
@@ -184,7 +216,10 @@ test("rejects invalid catalogs before querying GitHub or rewriting them", async 
     [{ release: { ...standaloneRelease, files: { include: "../vendor" } } }, /Invalid files destination path/],
     [{ release: { ...standaloneRelease, dependencies: "branch" } }, /Invalid dependencies/],
     [{ release }, /Unknown vendor package: branch/],
-    [{ release: { ...standaloneRelease, revision: resolved } }, /Commit revision does not match expectedCommit/],
+    [
+      { release: { ...standaloneRelease, source: { ...standaloneRelease.source, revision: resolved } } },
+      /Commit revision does not match expectedCommit/,
+    ],
   ] as const) {
     const original = JSON.stringify(catalog);
     fs.writeFileSync(catalogPath, original);
@@ -202,7 +237,7 @@ test("updates the target of a catalog symlink", async (t) => {
 
   assert.equal(await updateCatalogFile(alias, { fetcher }), 1);
   assert.equal(fs.readlinkSync(alias), catalogPath);
-  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.revision, "v1.1.0");
+  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.source.revision, "v1.1.0");
 });
 
 function cliFixture(t: TestContext) {
@@ -239,7 +274,10 @@ globalThis.fetch = async (url) => {
   assert.equal(outputs.filter((stdout) => stdout.includes("Updated 1 package entry")).length, 1);
   assert.equal(outputs.filter((stdout) => stdout.includes("Updated 0 package entries")).length, 1);
   assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")), {
-    release: { ...standaloneRelease, revision: "v1.1.0", expectedCommit: resolved },
+    release: {
+      ...standaloneRelease,
+      source: { ...standaloneRelease.source, revision: "v1.1.0", expectedCommit: resolved },
+    },
   });
 });
 
@@ -282,7 +320,7 @@ globalThis.fetch = async () => {
   assert.equal(Number(fs.readFileSync(ready, "utf8")), processToStop.pid);
   processToStop.kill("SIGTERM");
   assert.deepEqual(await ended, [null, "SIGTERM"]);
-  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.revision, "v1.0.0");
+  assert.equal(JSON.parse(fs.readFileSync(catalogPath, "utf8")).release.source.revision, "v1.0.0");
 
   fs.writeFileSync(
     mock,

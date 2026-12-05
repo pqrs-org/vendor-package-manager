@@ -27,7 +27,9 @@ function cliFixture(t: TestContext) {
 test("the CLI uses the project lockfile and installs cached files under the OS lock", (t) => {
   const { project, catalogPath, cache, run } = cliFixture(t);
   const commit = "1".repeat(40);
-  const catalog = { pkg: { repository: "example/pkg", revision: commit, expectedCommit: commit } };
+  const catalog = {
+    pkg: { source: { type: "github", repository: "example/pkg", revision: commit, expectedCommit: commit } },
+  };
   fs.writeFileSync(catalogPath, JSON.stringify(catalog));
   const pathHash = createHash("sha256")
     .update(JSON.stringify(["include"]))

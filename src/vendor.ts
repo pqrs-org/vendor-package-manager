@@ -2,9 +2,13 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { downloadArchive } from "./archive.ts";
 import {
+  type ArchiveSource,
+  checkArchiveSource,
   type FileMapping,
   fileMappings,
+  type GitHubSource,
   type PackageCatalog,
   packageDependencies,
   packageRef,
@@ -29,13 +33,16 @@ type PackageProgress = Required<PackageReporter> & { finish: (success: boolean) 
 type RefreshOptions = {
   cache: string;
   command?: Command;
+  fetcher?: typeof fetch;
   report?: ProgressReporter;
   packageProgress?: (title: string) => PackageProgress;
 };
 
 const fetchTimeoutMs = 120_000;
 const cacheLifetime = 30 * 24 * 60 * 60 * 1000;
-const cacheEntryPattern = /^[a-f0-9]{40}-[a-f0-9]{64}$/;
+const gitCacheEntryPattern = /^[a-f0-9]{40}-[a-f0-9]{64}$/;
+const archiveCacheEntryPattern = /^[a-f0-9]{64}-[a-f0-9]{64}$/;
+const archiveCache = ".archives/sha256";
 const cacheWorkspacePrefix = ".pqrs-vendor-cache-";
 const cacheWorkspaceMarker = "vendor-cache-workspace";
 
@@ -100,13 +107,13 @@ function hasExtractedPaths(files: string, paths: string[]): boolean {
 }
 
 async function fetchPackage(
-  config: VendorPackage,
+  source: GitHubSource,
   ref: string,
   directory: string,
   command: Command,
   report: PackageReporter,
 ): Promise<void> {
-  const { repository, expectedCommit } = config;
+  const { repository, expectedCommit } = source;
   await command("git", ["init", "--bare", directory]);
   const repo = ["--no-replace-objects", "--git-dir", directory];
   report.status("Fetching", `Fetching ${repository} (${ref})`);
@@ -143,28 +150,133 @@ async function fetchPackage(
   }
 }
 
+async function extractGitHubFiles(
+  source: GitHubSource,
+  ref: string,
+  staging: string,
+  files: string,
+  paths: string[],
+  command: Command,
+  report: PackageReporter,
+) {
+  const directory = path.join(staging, "repository.git");
+  await fetchPackage(source, ref, directory, command, report);
+  if (paths.length > 0) {
+    report.status("Extracting", "Extracting files");
+    const archive = path.join(staging, "package.tar");
+    await command("git", [
+      "--literal-pathspecs",
+      "--no-replace-objects",
+      "--git-dir",
+      directory,
+      "archive",
+      "--format=tar",
+      `--output=${archive}`,
+      source.expectedCommit,
+      "--",
+      ...paths,
+    ]);
+    await command("tar", ["-xf", archive, "-C", files]);
+  }
+}
+
+async function extractArchiveFiles(
+  source: ArchiveSource,
+  staging: string,
+  files: string,
+  paths: string[],
+  command: Command,
+  fetcher: typeof fetch,
+  report: PackageReporter,
+) {
+  const archive = path.join(staging, "package.tar");
+  report.status("Fetching", `Downloading archive from ${new URL(source.url).origin}`);
+  await downloadArchive(source, archive, fetcher, report.received);
+  if (paths.length === 0) {
+    return;
+  }
+
+  report.status("Extracting", "Extracting files");
+  const extracted = path.join(staging, "extracted");
+  fs.mkdirSync(extracted, { mode: 0o700 });
+  // Keep tar's path safety checks enabled. Only cache regular files and directories.
+  try {
+    await command(
+      "tar",
+      [
+        "-xf",
+        archive,
+        "-C",
+        extracted,
+        "--no-same-owner",
+        "--no-same-permissions",
+        "--no-acls",
+        "--no-xattrs",
+        "--strip-components",
+        String(source.stripComponents ?? 0),
+      ],
+      { timeoutMs: fetchTimeoutMs },
+    );
+  } finally {
+    // Archived directory modes can prevent reading selected files or removing the staging tree.
+    makeArchiveDirectoriesWritable(extracted);
+  }
+  checkExtractedPaths(extracted, paths);
+  for (const relativePath of paths) {
+    const target = path.join(files, relativePath);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.cpSync(path.join(extracted, relativePath), target, {
+      recursive: true,
+      filter: (item) => {
+        const stat = fs.lstatSync(item);
+        if (!stat.isDirectory() && !stat.isFile()) {
+          throw new Error(`Expected a regular archive file or directory: ${path.relative(extracted, item)}`);
+        }
+        return true;
+      },
+    });
+  }
+}
+
+function makeArchiveDirectoriesWritable(directory: string) {
+  const stat = fs.lstatSync(directory);
+  if ((stat.mode & 0o700) !== 0o700) {
+    fs.chmodSync(directory, (stat.mode & 0o777) | 0o700);
+  }
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      makeArchiveDirectoriesWritable(path.join(directory, entry.name));
+    }
+  }
+}
+
 async function cachePackage(
   cache: string,
   name: string,
-  config: VendorPackage,
+  source: VendorPackage["source"],
   paths: string[],
   command: Command,
+  fetcher: typeof fetch,
   pending: Map<string, Promise<void>>,
   report: PackageReporter,
 ): Promise<string> {
-  const { repository, expectedCommit } = config;
-  const ref = packageRef(config, name);
-
-  const pathHash = createHash("sha256").update(JSON.stringify(paths)).digest("hex");
-  const repositoryCache = path.join(cache, repository);
-  const key = `${expectedCommit}-${pathHash}`;
-  const entry = path.join(repositoryCache, key);
+  const preparedSource = source.type === "github" ? { ...source, ref: packageRef(source, name) } : source;
+  if (source.type === "archive") {
+    checkArchiveSource(source, name);
+  }
+  const cacheLocation = source.type === "github" ? source.repository : archiveCache;
+  const pin = source.type === "github" ? source.expectedCommit : source.sha256;
+  const cacheSelection = source.type === "github" ? paths : [source.stripComponents ?? 0, paths];
+  const pathHash = createHash("sha256").update(JSON.stringify(cacheSelection)).digest("hex");
+  const sourceCache = path.join(cache, cacheLocation);
+  const key = `${pin}-${pathHash}`;
+  const entry = path.join(sourceCache, key);
   // Aliases can share a cache entry, including on case-insensitive filesystems.
   const pendingKey = entry.toLowerCase();
   for (let previous = pending.get(pendingKey); previous; previous = pending.get(pendingKey)) {
     await previous;
   }
-  checkDirectories(cache, repository, true);
+  checkDirectories(cache, cacheLocation, true);
   const cached = existingEntry(entry);
   if (cached) {
     if (!cached.isDirectory() || !existingEntry(path.join(entry, "last-used"))?.isFile()) {
@@ -177,31 +289,17 @@ async function cachePackage(
   }
 
   async function populate() {
-    const staging = fs.mkdtempSync(path.join(repositoryCache, cacheWorkspacePrefix));
+    const staging = fs.mkdtempSync(path.join(sourceCache, cacheWorkspacePrefix));
     try {
       fs.writeFileSync(path.join(staging, cacheWorkspaceMarker), key);
-      fs.mkdirSync(path.join(staging, "entry", "files"), { recursive: true });
-      const directory = path.join(staging, "repository.git");
-      await fetchPackage(config, ref, directory, command, report);
-      if (paths.length > 0) {
-        report.status("Extracting", "Extracting files");
-        const archive = path.join(staging, "package.tar");
-        await command("git", [
-          "--literal-pathspecs",
-          "--no-replace-objects",
-          "--git-dir",
-          directory,
-          "archive",
-          "--format=tar",
-          `--output=${archive}`,
-          expectedCommit,
-          "--",
-          ...paths,
-        ]);
-        const files = path.join(staging, "entry", "files");
-        await command("tar", ["-xf", archive, "-C", files]);
-        checkExtractedPaths(files, paths);
+      const files = path.join(staging, "entry", "files");
+      fs.mkdirSync(files, { recursive: true });
+      if (preparedSource.type === "github") {
+        await extractGitHubFiles(preparedSource, preparedSource.ref, staging, files, paths, command, report);
+      } else {
+        await extractArchiveFiles(preparedSource, staging, files, paths, command, fetcher, report);
       }
+      checkExtractedPaths(files, paths);
       fs.writeFileSync(path.join(staging, "entry", "last-used"), "");
       if (cached) {
         // Replace the incomplete entry only after the fresh extraction has been verified.
@@ -297,20 +395,25 @@ function pruneCache(cache: string) {
       .filter((entry) => entry.isDirectory() && pattern.test(entry.name))
       .map((entry) => path.join(parent, entry.name));
 
-  for (const owner of directories(cache, repositoryPartPattern)) {
-    for (const repository of directories(owner, repositoryPartPattern)) {
-      for (const entry of directories(repository, cacheEntryPattern)) {
-        const lastUsed = existingEntry(path.join(entry, "last-used"));
-        if (lastUsed?.isFile() && lastUsed.mtimeMs < cutoff) {
-          fs.rmSync(entry, { recursive: true });
-        }
+  const sources = directories(cache, repositoryPartPattern).flatMap((owner) =>
+    directories(owner, repositoryPartPattern).map((directory) => ({ directory, pattern: gitCacheEntryPattern })),
+  );
+  const archives = path.join(cache, ".archives");
+  if (existingEntry(archives)?.isDirectory() && existingEntry(path.join(cache, archiveCache))?.isDirectory()) {
+    sources.push({ directory: path.join(cache, archiveCache), pattern: archiveCacheEntryPattern });
+  }
+  for (const { directory, pattern } of sources) {
+    for (const entry of directories(directory, pattern)) {
+      const lastUsed = existingEntry(path.join(entry, "last-used"));
+      if (lastUsed?.isFile() && lastUsed.mtimeMs < cutoff) {
+        fs.rmSync(entry, { recursive: true });
       }
-      for (const workspace of directories(repository, /^\.pqrs-vendor-cache-/)) {
-        const marker = path.join(workspace, cacheWorkspaceMarker);
-        const stat = existingEntry(marker);
-        if (stat?.isFile() && stat.mtimeMs < cutoff && cacheEntryPattern.test(fs.readFileSync(marker, "utf8"))) {
-          fs.rmSync(workspace, { recursive: true });
-        }
+    }
+    for (const workspace of directories(directory, /^\.pqrs-vendor-cache-/)) {
+      const marker = path.join(workspace, cacheWorkspaceMarker);
+      const stat = existingEntry(marker);
+      if (stat?.isFile() && stat.mtimeMs < cutoff && pattern.test(fs.readFileSync(marker, "utf8"))) {
+        fs.rmSync(workspace, { recursive: true });
       }
     }
   }
@@ -359,7 +462,9 @@ export async function refreshVendor(
     const prepared = await mapInParallel(packagesToPrepare, async ({ name, mappings }, index) => {
       const config = catalog[name];
       const label = `[${index + 1}/${selected.length}] ${name}`;
-      const title = `==> ${label} (${config.revision})`;
+      const source = config.source;
+      const revision = source.type === "github" ? source.revision : "archive";
+      const title = `==> ${label} (${revision})`;
       const progress = options.packageProgress?.(title);
       if (!progress) {
         report?.(title);
@@ -370,7 +475,16 @@ export async function refreshVendor(
       let success = false;
       try {
         const paths = [...new Set(mappings.map(([source]) => source))].sort();
-        const entry = await cachePackage(cache, name, config, paths, command, pending, reportPackage);
+        const entry = await cachePackage(
+          cache,
+          name,
+          source,
+          paths,
+          command,
+          options.fetcher ?? fetch,
+          pending,
+          reportPackage,
+        );
         success = true;
         return { entry, mappings };
       } finally {

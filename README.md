@@ -3,7 +3,7 @@
 
 # vendor-package-manager
 
-A tool that copies locked GitHub dependencies into a local vendor directory.
+A tool that copies locked dependencies from GitHub repositories and release archives into a local vendor directory.
 
 ## Usage
 
@@ -20,13 +20,13 @@ It contains an array of package names the project uses directly.
 ```
 
 The CLI resolves the listed packages and their transitive dependencies
-using the pinned revisions in `vendor-catalog.json`.
+using the pinned sources in `vendor-catalog.json`.
 
 Package preparation and installation:
 
 - The CLI prepares up to four packages at a time.
 - It replaces the output directory after all copies succeed.
-- Each Git fetch has a two-minute timeout.
+- Each Git fetch or archive download has a two-minute timeout.
 
 ```sh
 node /path/to/vendor-package-manager/src/cli.ts ./vendor
@@ -57,12 +57,24 @@ Run `make -C example` to copy the dependencies listed in `example/pqrs-vendor-lo
 `vendor-catalog.json` is a JSON object keyed by the package names used in `pqrs-vendor-lock.json`
 and in other catalog entries' `dependencies` arrays.
 
-Required fields for each entry:
+Every entry requires a `source` object.
+The fields depend on `source.type`.
+
+Fields for `"type": "github"`:
 
 - `repository` is the GitHub repository in `owner/name` form.
 - `revision` is the Git tag name or full commit SHA to fetch.
 - `expectedCommit` is the full 40-character lowercase commit SHA that the fetched revision must resolve to.
   For a commit-pinned entry, use the same SHA in `revision` and `expectedCommit`.
+
+Fields for `"type": "archive"`:
+
+- `url` is the HTTPS URL of a tar archive such as `.tar.gz` or `.tar.xz`.
+- `sha256` is the full 64-character lowercase SHA-256 digest of the downloaded file.
+  The CLI checks it before extraction.
+- `stripComponents` is the optional number of leading path components to remove from archive entries.
+  It defaults to zero.
+  Use `1` for a release archive with a single enclosing directory.
 
 Optional fields:
 
@@ -71,12 +83,13 @@ Optional fields:
   Omit this field if the package has no dependencies.
 - `files` maps each source file or directory to its destination.
   - Path mapping rules:
-    - Sources are relative to the repository root and destinations are relative to the vendor output directory.
+    - Sources are relative to the repository root or the archive root after applying `stripComponents`.
+      Destinations are relative to the vendor output directory.
       Absolute paths and `..` path components are rejected.
     - Use `"./"` as the destination to place the source under its original name in the vendor output directory.
       Other destinations specify the exact output path, and directories at the same destination are merged.
     - An empty object copies no files.
-    - The default is `{"include": "./"}`, which copies the repository's `include` directory to `vendor/include/`
+    - The default is `{"include": "./"}`, which copies the source's `include` directory to `vendor/include/`
       when the output directory is `vendor`.
 
 For example, this entry installs a single header under `vendor/include/`.
@@ -84,9 +97,12 @@ For example, this entry installs a single header under `vendor/include/`.
 ```json
 {
   "debug_assert": {
-    "repository": "foonathan/debug_assert",
-    "revision": "v1.3.4",
-    "expectedCommit": "faedee673ed065fea802f5b347652737837958bd",
+    "source": {
+      "type": "github",
+      "repository": "foonathan/debug_assert",
+      "revision": "v1.3.4",
+      "expectedCommit": "faedee673ed065fea802f5b347652737837958bd"
+    },
     "files": {
       "debug_assert.hpp": "include/debug_assert.hpp"
     }
@@ -96,7 +112,7 @@ For example, this entry installs a single header under `vendor/include/`.
 
 ## Updating the package catalog
 
-Run `make update` with a GitHub token that can read the catalog repositories.
+Run `make update` with a GitHub token that can read the catalog's GitHub repositories.
 
 ```sh
 GITHUB_TOKEN=your-token make update
@@ -107,7 +123,8 @@ Revision selection, validation, and catalog replacement:
 - Tag entries follow the latest tag.
 - Entries identified by a commit SHA follow the default branch.
 - The updater verifies that each configured source path exists at the new commit.
-- The updater checks up to four packages at a time and replaces the catalog after every revision is resolved.
+- The updater checks up to four GitHub packages at a time and replaces the catalog after every revision is resolved.
+- Update archive entries manually by setting the release URL and its SHA-256 digest in the catalog.
 
 ## Development
 
