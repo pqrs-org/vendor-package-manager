@@ -45,14 +45,6 @@
       "LICENSE.txt": "src/duktape/LICENSE.txt"
     }
   },
-  "eternal": {
-    "source": {
-      "type": "github",
-      "repository": "mapbox/eternal",
-      "revision": "v1.0.1",
-      "expectedCommit": "42801e2a736f362ae851b7962b4aa1d4f4b2d424"
-    }
-  },
   "exprtk": {
     "source": {
       "type": "github",
@@ -392,8 +384,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-cg_event",
-      "revision": "v2.2.0",
-      "expectedCommit": "27edbac7a1dfab2217161daa934eec85b9c8431b"
+      "revision": "v2.3.0",
+      "expectedCommit": "79668802fbfb9e05354d98d27f1fbcfd1cae1582"
     },
     "files": {
       "include": "./",
@@ -403,7 +395,6 @@
       "pqrs_cf_cf_ptr",
       "pqrs_hid",
       "pqrs_osx_iokit_types",
-      "eternal",
       "type_safe"
     ]
   },
