@@ -339,18 +339,18 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-accessibility",
-      "revision": "v4.9.0",
-      "expectedCommit": "95ab27edaa2805a60f833ddad85c441c0ed81f97"
+      "revision": "v5.0.0",
+      "expectedCommit": "cede278ca5027e22e46613c4a973237946098e2b"
     },
     "files": {
       "include": "./",
       "src": "./"
     },
     "dependencies": [
-      "nod",
       "pqrs_cf_dictionary",
       "pqrs_dispatcher",
-      "pqrs_gsl"
+      "pqrs_gsl",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_autorelease_pool": {
