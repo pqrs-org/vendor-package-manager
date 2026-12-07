@@ -325,14 +325,14 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-local_datagram",
-      "revision": "v10.7.0",
-      "expectedCommit": "a072000850cc588fad4d35b39b288f2a92a1ae88"
+      "revision": "v11.0.0",
+      "expectedCommit": "b9347f8f7c9e4571c99aa1ce0599240a47416217"
     },
     "dependencies": [
       "asio",
-      "nod",
       "pqrs_dispatcher",
-      "pqrs_gsl"
+      "pqrs_gsl",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_accessibility": {
