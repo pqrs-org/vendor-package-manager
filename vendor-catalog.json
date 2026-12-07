@@ -729,11 +729,10 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_service_monitor",
-      "revision": "v6.5.0",
-      "expectedCommit": "b49a4dfad9427a98b1065e20c93fc48d03454140"
+      "revision": "v7.0.0",
+      "expectedCommit": "5542645bcaf80265d0081319f55f9c420dc895ff"
     },
     "dependencies": [
-      "nod",
       "pqrs_cf_run_loop_thread",
       "pqrs_dispatcher",
       "pqrs_gsl",
@@ -741,7 +740,8 @@
       "pqrs_osx_iokit_object_ptr",
       "pqrs_osx_iokit_registry_entry",
       "pqrs_osx_iokit_types",
-      "pqrs_osx_kern_return"
+      "pqrs_osx_kern_return",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_iokit_types": {
