@@ -317,8 +317,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-local_datagram",
-      "revision": "v11.0.0",
-      "expectedCommit": "b9347f8f7c9e4571c99aa1ce0599240a47416217"
+      "revision": "v11.1.0",
+      "expectedCommit": "e87bdfe8514a6570eda13f65bef74d4685c16ece"
     },
     "dependencies": [
       "asio",
