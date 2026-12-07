@@ -921,17 +921,17 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-spdlog",
-      "revision": "v3.4.0",
-      "expectedCommit": "6a60154895eae588c35dcf9062b9a73f83a4e2db"
+      "revision": "v4.0.0",
+      "expectedCommit": "95d5ec05e88c95cde438113a77412798acc047db"
     },
     "files": {
       "include/pqrs": "include/pqrs",
       "src/spdlog-build": "src/spdlog-build"
     },
     "dependencies": [
-      "nod",
       "pqrs_dispatcher",
       "pqrs_gsl",
+      "pqrs_signal_slot",
       "pqrs_string",
       "spdlog"
     ]
