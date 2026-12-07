@@ -554,36 +554,6 @@
       "pqrs_osx_iokit_types"
     ]
   },
-  "pqrs_osx_iokit_hid_device_open_checker": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/cpp-osx-iokit_hid_device_open_checker",
-      "revision": "v2.3.0",
-      "expectedCommit": "62581a4972656fa4cf2f3699bc163d5348003d3b"
-    },
-    "dependencies": [
-      "pqrs_gsl",
-      "pqrs_osx_iokit_hid_manager",
-      "pqrs_osx_iokit_return"
-    ]
-  },
-  "pqrs_osx_iokit_hid_device_report_monitor": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/cpp-osx-iokit_hid_device_report_monitor",
-      "revision": "v1.4.0",
-      "expectedCommit": "7449f8237d96ddab4739cab8f2ed1d2f0474f367"
-    },
-    "dependencies": [
-      "nod",
-      "pqrs_cf_run_loop_thread",
-      "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_osx_iokit_hid_device",
-      "pqrs_osx_iokit_return",
-      "pqrs_osx_iokit_types"
-    ]
-  },
   "pqrs_osx_iokit_hid_element": {
     "source": {
       "type": "github",
@@ -641,14 +611,6 @@
       "pqrs_osx_iokit_return",
       "pqrs_osx_iokit_types"
     ]
-  },
-  "pqrs_osx_iokit_hid_system": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/cpp-osx-iokit_hid_system",
-      "revision": "v2.1.6",
-      "expectedCommit": "f7c3be344969bf14d468ec6a60dc353683c7a95e"
-    }
   },
   "pqrs_osx_iokit_hid_value": {
     "source": {
@@ -1012,14 +974,6 @@
       "pqrs_dispatcher",
       "pqrs_gsl"
     ]
-  },
-  "pqrs_weakify": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/objc-weakify",
-      "revision": "v1.0.0",
-      "expectedCommit": "dd0ef9b03e7688f37b03051d22c0b1b038e393e2"
-    }
   },
   "spdlog": {
     "source": {
