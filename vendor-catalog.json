@@ -589,18 +589,18 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_hid_device_events_monitor",
-      "revision": "v5.3.0",
-      "expectedCommit": "083bd84213ec8d5cbd80d2550a99929520ff55fc"
+      "revision": "v6.0.0",
+      "expectedCommit": "f6f6599a05eb92059c879dc6da10650dc2ff2aff"
     },
     "dependencies": [
-      "nod",
       "pqrs_cf_run_loop_thread",
       "pqrs_dispatcher",
       "pqrs_gsl",
       "pqrs_osx_chrono",
       "pqrs_osx_iokit_hid_device",
       "pqrs_osx_iokit_return",
-      "pqrs_osx_iokit_types"
+      "pqrs_osx_iokit_types",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_iokit_hid_value": {
