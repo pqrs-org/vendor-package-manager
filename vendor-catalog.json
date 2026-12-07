@@ -300,8 +300,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-hid",
-      "revision": "v3.5.0",
-      "expectedCommit": "2ca2f823d82f81af6f6aeecc1a2935a11811d834"
+      "revision": "v3.6.0",
+      "expectedCommit": "ea984593b0741b79cb91f1dbe8fdcbef53dfc56e"
     },
     "dependencies": [
       "pqrs_hash",
@@ -422,8 +422,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-chrono",
-      "revision": "v2.4.0",
-      "expectedCommit": "8e8ce0ceb1ac18f35717bc4c43c651b7b5e260b9"
+      "revision": "v2.5.0",
+      "expectedCommit": "222ede1dce122847332823d410673f824f9cf9bf"
     },
     "dependencies": [
       "pqrs_json",
@@ -748,8 +748,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_types",
-      "revision": "v6.4.0",
-      "expectedCommit": "3ffe1b967f2cc219d9213ebe4debadb22937150e"
+      "revision": "v6.5.0",
+      "expectedCommit": "4b0a3f9503beb5f7154de6761d845055de8918ee"
     },
     "dependencies": [
       "pqrs_hid",
@@ -952,6 +952,17 @@
       "revision": "v1.1.0",
       "expectedCommit": "96600670e212e6be8dbbd5b99d5e362ac2b0b518"
     }
+  },
+  "pqrs_signal_slot": {
+    "source": {
+      "type": "github",
+      "repository": "pqrs-org/cpp-signal_slot",
+      "revision": "v1.0.0",
+      "expectedCommit": "9413d4a1e6b380e2d51b912e49f05206c6b6f534"
+    },
+    "dependencies": [
+      "pqrs_gsl"
+    ]
   },
   "pqrs_spdlog": {
     "source": {
