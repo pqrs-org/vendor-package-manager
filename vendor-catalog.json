@@ -756,19 +756,6 @@
       "expectedCommit": "41ae1c8a2eba92f8a1dfadaad3ad4bd3484c7b5a"
     }
   },
-  "pqrs_osx_process_codesign_monitor": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/cpp-osx-process_codesign_monitor",
-      "revision": "v1.1.0",
-      "expectedCommit": "e06d55e61b0a48f6d972dda7dc3a27ae705f4f6e"
-    },
-    "dependencies": [
-      "nod",
-      "pqrs_dispatcher",
-      "pqrs_osx_codesign"
-    ]
-  },
   "pqrs_osx_process_info": {
     "source": {
       "type": "github",
@@ -859,12 +846,13 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-process",
-      "revision": "v2.6.0",
-      "expectedCommit": "1be84305429099f509c01d74ec1307d844533b33"
+      "revision": "v3.0.0",
+      "expectedCommit": "466c7f7a107f146785da1fdd4a931268368f97df"
     },
     "dependencies": [
-      "nod",
-      "pqrs_dispatcher"
+      "pqrs_dispatcher",
+      "pqrs_gsl",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_regex": {
