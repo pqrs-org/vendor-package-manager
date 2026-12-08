@@ -921,8 +921,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-spdlog",
-      "revision": "v4.0.0",
-      "expectedCommit": "95d5ec05e88c95cde438113a77412798acc047db"
+      "revision": "v5.0.0",
+      "expectedCommit": "a33c3139f251a3e20348bc5f8a47d42f773e06f0"
     },
     "files": {
       "include/pqrs": "include/pqrs",
