@@ -454,25 +454,6 @@
       "pqrs_signal_slot"
     ]
   },
-  "pqrs_osx_frontmost_application_monitor": {
-    "source": {
-      "type": "github",
-      "repository": "pqrs-org/cpp-osx-frontmost_application_monitor",
-      "revision": "v6.2.0",
-      "expectedCommit": "be200bee62758eb0b275b6077c4c990bf40c93bd"
-    },
-    "files": {
-      "include": "./",
-      "src": "./"
-    },
-    "dependencies": [
-      "nod",
-      "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_hash",
-      "pqrs_json"
-    ]
-  },
   "pqrs_osx_hitoolbox": {
     "source": {
       "type": "github",
@@ -713,8 +694,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-json_file_monitor",
-      "revision": "v2.0.0",
-      "expectedCommit": "c09c59ae839666a00b97ef89dc47b0553311d116"
+      "revision": "v3.0.0",
+      "expectedCommit": "1a2236aa9dab07dac57df0b52b3e2a86d5f7f2f3"
     },
     "dependencies": [
       "nlohmann_json",
