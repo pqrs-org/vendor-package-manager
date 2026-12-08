@@ -486,13 +486,14 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-input_source_monitor",
-      "revision": "v1.6.0",
-      "expectedCommit": "9a1c309b2e84c0bbfb443b25cf568d268e3a0623"
+      "revision": "v2.0.0",
+      "expectedCommit": "fdf01cd7177500a77783c4326d6ba9c48316c055"
     },
     "dependencies": [
-      "nod",
       "pqrs_dispatcher",
-      "pqrs_osx_input_source"
+      "pqrs_gcd",
+      "pqrs_osx_input_source",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_input_source_selector": {
