@@ -865,13 +865,13 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v4.0.0",
-      "expectedCommit": "d384650412802dc2f754a1f40e6a7e4b8e7595f2"
+      "revision": "v5.0.0",
+      "expectedCommit": "72f2480c290c5ce6b44fab85b7c60baad533bb3f"
     },
     "dependencies": [
-      "nod",
       "pqrs_dispatcher",
-      "pqrs_gsl"
+      "pqrs_gsl",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_process": {
