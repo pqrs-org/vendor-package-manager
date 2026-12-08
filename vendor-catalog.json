@@ -458,12 +458,12 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-hitoolbox",
-      "revision": "v1.3.0",
-      "expectedCommit": "1d2e7317d305f275c1f64594491ec51d518d91c9"
+      "revision": "v2.0.0",
+      "expectedCommit": "250b298f560f445c91594eccd0310e2a5427668b"
     },
     "dependencies": [
-      "nod",
-      "pqrs_dispatcher"
+      "pqrs_dispatcher",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_input_source": {
