@@ -442,16 +442,16 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-file_monitor",
-      "revision": "v3.1.0",
-      "expectedCommit": "5ec3fb8a97fb17c8d4d285e1bc1791c99c65bf80"
+      "revision": "v4.0.0",
+      "expectedCommit": "cf66f47c53192c4db460480f85c68ab0971300f3"
     },
     "dependencies": [
-      "nod",
       "pqrs_cf_array",
       "pqrs_cf_string",
       "pqrs_dispatcher",
       "pqrs_filesystem",
-      "pqrs_gsl"
+      "pqrs_gsl",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_frontmost_application_monitor": {
