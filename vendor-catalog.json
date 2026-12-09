@@ -773,16 +773,16 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-session",
-      "revision": "v3.3.0",
-      "expectedCommit": "92358781fc8be3ed631cd9c131542efaaa40e63d"
+      "revision": "v4.0.0",
+      "expectedCommit": "e68bce93ed0754e6b772ad6c09c667acb2d7f5d4"
     },
     "dependencies": [
-      "nod",
       "pqrs_cf_boolean",
       "pqrs_cf_cf_ptr",
       "pqrs_cf_number",
       "pqrs_cf_string",
-      "pqrs_dispatcher"
+      "pqrs_dispatcher",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_system_preferences": {
