@@ -808,14 +808,14 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-system_preferences_monitor",
-      "revision": "v1.5.0",
-      "expectedCommit": "eb87266a91a145e09a54670b662d07a84e4a151e"
+      "revision": "v2.0.0",
+      "expectedCommit": "69255cb3af37579a41e3198f58b0afb261acb0d5"
     },
     "dependencies": [
-      "nod",
       "pqrs_dispatcher",
       "pqrs_gsl",
-      "pqrs_osx_system_preferences"
+      "pqrs_osx_system_preferences",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_workspace": {
