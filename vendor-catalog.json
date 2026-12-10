@@ -834,8 +834,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v7.0.0",
-      "expectedCommit": "481eca4db7150c96f8831606e7200ad89839ebb0"
+      "revision": "v8.0.0",
+      "expectedCommit": "88ab37de60d28320f17d0380b04fb46d0afebe75"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -926,8 +926,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v6.0.0",
-      "expectedCommit": "064690e476bd5b57680aa65477053050e5b1c598"
+      "revision": "v7.0.0",
+      "expectedCommit": "f23ffaeff83c35762fe6109c1b19c588120fe90a"
     },
     "dependencies": [
       "asio",
