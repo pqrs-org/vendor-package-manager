@@ -872,8 +872,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-signal_slot",
-      "revision": "v1.0.0",
-      "expectedCommit": "9413d4a1e6b380e2d51b912e49f05206c6b6f534"
+      "revision": "v2.0.0",
+      "expectedCommit": "7a690b5342422b8fe08a415decb9375f5754b89a"
     },
     "dependencies": [
       "pqrs_gsl"
