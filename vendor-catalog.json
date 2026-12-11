@@ -826,8 +826,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v9.0.0",
-      "expectedCommit": "bebab071f0e278c6500c4d126e966a4e29cacf5f"
+      "revision": "v10.0.0",
+      "expectedCommit": "47afa7431e2b6f5283e0fc52e514dcdf8fa263ec"
     },
     "dependencies": [
       "pqrs_dispatcher",
