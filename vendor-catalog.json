@@ -97,14 +97,6 @@
       "expectedCommit": "55f93686c01528224f448c19128836e7df245f72"
     }
   },
-  "nod": {
-    "source": {
-      "type": "github",
-      "repository": "fr00b0/nod",
-      "revision": "v0.5.4",
-      "expectedCommit": "23e4190f3d15964dd1f00677120a788824d74ec9"
-    }
-  },
   "pqrs_cf_array": {
     "source": {
       "type": "github",
@@ -834,8 +826,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v8.0.0",
-      "expectedCommit": "88ab37de60d28320f17d0380b04fb46d0afebe75"
+      "revision": "v9.0.0",
+      "expectedCommit": "bebab071f0e278c6500c4d126e966a4e29cacf5f"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -926,8 +918,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v7.0.0",
-      "expectedCommit": "f23ffaeff83c35762fe6109c1b19c588120fe90a"
+      "revision": "v8.0.0",
+      "expectedCommit": "162799531478f7c2f8a4b9244a9e88638abe0baa"
     },
     "dependencies": [
       "asio",
