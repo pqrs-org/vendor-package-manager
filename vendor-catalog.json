@@ -224,12 +224,9 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-dispatcher",
-      "revision": "v2.23.0",
-      "expectedCommit": "97fd817f82534296d4ee213a59e81dff3ac762ce"
-    },
-    "dependencies": [
-      "pqrs_thread_wait"
-    ]
+      "revision": "v3.0.0",
+      "expectedCommit": "6aa651feb5b53401bfdd4f942736dac861d51618"
+    }
   },
   "pqrs_environment_variable": {
     "source": {
