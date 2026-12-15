@@ -320,8 +320,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-accessibility",
-      "revision": "v5.0.0",
-      "expectedCommit": "cede278ca5027e22e46613c4a973237946098e2b"
+      "revision": "v5.1.0",
+      "expectedCommit": "4409392728fa35c4a99a8dd2c26cfe2aa6eaf042"
     },
     "files": {
       "include": "./",
@@ -447,8 +447,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-hitoolbox",
-      "revision": "v2.0.0",
-      "expectedCommit": "250b298f560f445c91594eccd0310e2a5427668b"
+      "revision": "v2.1.0",
+      "expectedCommit": "841d0fa71eb3e282c549db9a7689cff57a834461"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -614,8 +614,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_power_management",
-      "revision": "v3.0.0",
-      "expectedCommit": "0c2038e518b995601b5a7f2cb2530481d64e634d"
+      "revision": "v3.1.0",
+      "expectedCommit": "03570cb491f24a29cd1b68546607e4a1b0a7202c"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
@@ -684,8 +684,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-json_file_monitor",
-      "revision": "v3.0.0",
-      "expectedCommit": "1a2236aa9dab07dac57df0b52b3e2a86d5f7f2f3"
+      "revision": "v3.1.0",
+      "expectedCommit": "9b3745e0cd53af0de8e6ccbc8993886b951d6ccd"
     },
     "dependencies": [
       "nlohmann_json",
