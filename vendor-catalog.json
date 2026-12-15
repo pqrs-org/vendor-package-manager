@@ -431,8 +431,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-file_monitor",
-      "revision": "v4.0.0",
-      "expectedCommit": "cf66f47c53192c4db460480f85c68ab0971300f3"
+      "revision": "v4.1.0",
+      "expectedCommit": "aa59a1cc25f5866b3c3418058eb5a2e04484d65c"
     },
     "dependencies": [
       "pqrs_cf_array",
