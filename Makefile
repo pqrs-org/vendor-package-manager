@@ -1,4 +1,6 @@
-.PHONY: check install lint format format-check test update
+.DEFAULT_GOAL := update
+
+.PHONY: check install lint format format-check test update audit
 
 check:
 	pnpm check
@@ -20,3 +22,6 @@ test:
 
 update:
 	node src/update-catalog.ts
+
+audit:
+	pnpm audit
