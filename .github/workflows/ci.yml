@@ -31,4 +31,4 @@ jobs:
       - name: Install dependencies
         run: make install
       - name: Check formatting, lint, and tests
-        run: make
+        run: make check
