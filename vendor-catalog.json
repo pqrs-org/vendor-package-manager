@@ -885,8 +885,7 @@
       "expectedCommit": "0b4aebd4e7a9607947122d4fbdfce1cc628a62da"
     },
     "files": {
-      "include/pqrs": "include/pqrs",
-      "src/spdlog-build": "src/spdlog-build"
+      "include/pqrs": "include/pqrs"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -932,10 +931,6 @@
       "repository": "gabime/spdlog",
       "revision": "v1.17.0",
       "expectedCommit": "79524ddd08a4ec981b7fea76afd08ee05f83755d"
-    },
-    "files": {
-      "include": "./",
-      "src": "src/spdlog"
     }
   },
   "type_safe": {
