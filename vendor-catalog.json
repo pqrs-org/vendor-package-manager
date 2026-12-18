@@ -546,8 +546,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_hid_manager",
-      "revision": "v8.1.0",
-      "expectedCommit": "f89fa90ed3ca643aebf37c5832899df4e5e6aaca"
+      "revision": "v9.0.0",
+      "expectedCommit": "7443a8a0e21ce76a6a9016bddb919e86efbdb1aa"
     },
     "dependencies": [
       "pqrs_cf_number",
