@@ -6,10 +6,16 @@
       "revision": "asio-1-39-0",
       "expectedCommit": "190a8d8daf1cc62909b4e0c72ff491ba264ca98e"
     },
-    "files": {
-      "include/asio.hpp": "include/asio.hpp",
-      "include/asio": "include/asio"
-    }
+    "files": [
+      {
+        "source": "include/asio.hpp",
+        "destination": "include/asio.hpp"
+      },
+      {
+        "source": "include/asio",
+        "destination": "include/asio"
+      }
+    ]
   },
   "cxxopts": {
     "source": {
@@ -18,9 +24,12 @@
       "revision": "v3.3.1",
       "expectedCommit": "44380e5a44706ab7347f400698c703eb2a196202"
     },
-    "files": {
-      "include/cxxopts.hpp": "include/cxxopts.hpp"
-    }
+    "files": [
+      {
+        "source": "include/cxxopts.hpp",
+        "destination": "include/cxxopts.hpp"
+      }
+    ]
   },
   "debug_assert": {
     "source": {
@@ -29,9 +38,12 @@
       "revision": "v1.3.4",
       "expectedCommit": "faedee673ed065fea802f5b347652737837958bd"
     },
-    "files": {
-      "debug_assert.hpp": "include/debug_assert.hpp"
-    }
+    "files": [
+      {
+        "source": "debug_assert.hpp",
+        "destination": "include/debug_assert.hpp"
+      }
+    ]
   },
   "duktape": {
     "source": {
@@ -40,10 +52,16 @@
       "revision": "v2.7.0",
       "expectedCommit": "5fda2196179bd30d06a59e76da77c67567b475ac"
     },
-    "files": {
-      "src": "src/duktape",
-      "LICENSE.txt": "src/duktape/LICENSE.txt"
-    }
+    "files": [
+      {
+        "source": "src",
+        "destination": "src/duktape"
+      },
+      {
+        "source": "LICENSE.txt",
+        "destination": "src/duktape/LICENSE.txt"
+      }
+    ]
   },
   "exprtk": {
     "source": {
@@ -52,9 +70,12 @@
       "revision": "0.0.3",
       "expectedCommit": "a4b17d543f072d2e3ba564e4bc5c3a0d2b05c338"
     },
-    "files": {
-      "exprtk.hpp": "include/exprtk/exprtk.hpp"
-    }
+    "files": [
+      {
+        "source": "exprtk.hpp",
+        "destination": "include/exprtk/exprtk.hpp"
+      }
+    ]
   },
   "glob": {
     "source": {
@@ -63,9 +84,12 @@
       "revision": "e32490404eebf9d2612700d18083452ddce1150e",
       "expectedCommit": "e32490404eebf9d2612700d18083452ddce1150e"
     },
-    "files": {
-      "single_include/glob/glob.hpp": "include/glob/glob.hpp"
-    }
+    "files": [
+      {
+        "source": "single_include/glob/glob.hpp",
+        "destination": "include/glob/glob.hpp"
+      }
+    ]
   },
   "gsl": {
     "source": {
@@ -74,9 +98,87 @@
       "revision": "v5.0.1",
       "expectedCommit": "fbd20b8e8c52cba04dbc869cc9068a7800a5665d"
     },
-    "files": {
-      "include/gsl": "include/gsl"
-    }
+    "files": [
+      {
+        "source": "include/gsl",
+        "destination": "include/gsl"
+      }
+    ]
+  },
+  "karabiner_corehid_virtual_hid_device": {
+    "source": {
+      "type": "github",
+      "repository": "pqrs-org/Karabiner-CoreHID-VirtualHIDDevice",
+      "revision": "v2.1.0",
+      "expectedCommit": "a6cf66f0cf81ea997f87244df3f4908c3be7d6c0"
+    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "include"
+      },
+      {
+        "source": "files/LaunchDaemons",
+        "destination": "files/LaunchDaemons"
+      },
+      {
+        "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-CoreHID-VirtualHIDDevice-*.zip\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
+        "resolved": [
+          {
+            "source": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.1.0.zip",
+            "destination": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.1.0.zip"
+          }
+        ]
+      }
+    ],
+    "dependencies": [
+      "pqrs_cf_bundle",
+      "pqrs_hid",
+      "pqrs_osx_autorelease_pool",
+      "pqrs_osx_process_info",
+      "pqrs_osx_xpc",
+      "pqrs_signal_slot",
+      "pqrs_spdlog"
+    ]
+  },
+  "karabiner_driverkit_virtual_hid_device": {
+    "source": {
+      "type": "github",
+      "repository": "pqrs-org/Karabiner-DriverKit-VirtualHIDDevice",
+      "revision": "v9.1.0",
+      "expectedCommit": "5186a7725a6bc3376557765dc85bff6138b5baef"
+    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "include"
+      },
+      {
+        "source": "files/LaunchDaemons",
+        "destination": "files/LaunchDaemons"
+      },
+      {
+        "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-DriverKit-VirtualHIDDevice-*.pkg\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
+        "resolved": [
+          {
+            "source": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg",
+            "destination": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg"
+          }
+        ]
+      }
+    ],
+    "dependencies": [
+      "gsl",
+      "pqrs_hid",
+      "pqrs_osx_autorelease_pool",
+      "pqrs_osx_iokit_return",
+      "pqrs_osx_iokit_service_monitor",
+      "pqrs_osx_iokit_types",
+      "pqrs_osx_process_info",
+      "pqrs_signal_slot",
+      "pqrs_spdlog",
+      "pqrs_unix_domain_stream"
+    ]
   },
   "natural_sort": {
     "source": {
@@ -85,9 +187,12 @@
       "revision": "5c71f466f29d44c8d976dc1ba077eae9b6ce672a",
       "expectedCommit": "5c71f466f29d44c8d976dc1ba077eae9b6ce672a"
     },
-    "files": {
-      "natural_sort.hpp": "include/natural_sort.hpp"
-    }
+    "files": [
+      {
+        "source": "natural_sort.hpp",
+        "destination": "include/natural_sort.hpp"
+      }
+    ]
   },
   "nlohmann_json": {
     "source": {
@@ -323,10 +428,16 @@
       "revision": "v5.2.0",
       "expectedCommit": "5d724c6e31c127c12b7a3ee8d13cf8e8ddf98913"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ],
     "dependencies": [
       "pqrs_cf_dictionary",
       "pqrs_dispatcher",
@@ -341,10 +452,16 @@
       "revision": "v1.1.0",
       "expectedCommit": "ebcf6e3fd4e1fdfbe2719d1bee0133df9f38095d"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    }
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ]
   },
   "pqrs_osx_application": {
     "source": {
@@ -353,10 +470,16 @@
       "revision": "v2.1.0",
       "expectedCommit": "b1f6aba9134233006aca9b4ae7f6797743da0639"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    }
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ]
   },
   "pqrs_osx_cg_display": {
     "source": {
@@ -376,10 +499,16 @@
       "revision": "v2.3.0",
       "expectedCommit": "79668802fbfb9e05354d98d27f1fbcfd1cae1582"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ],
     "dependencies": [
       "pqrs_cf_cf_ptr",
       "pqrs_hid",
@@ -754,10 +883,16 @@
       "revision": "v2.4.0",
       "expectedCommit": "1d0386902c489ae062f48ed465f7f96039f4b5f8"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    }
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ]
   },
   "pqrs_osx_session": {
     "source": {
@@ -815,10 +950,16 @@
       "revision": "v3.2.0",
       "expectedCommit": "0909c7eaf031c88166a38198e571a358a4c63993"
     },
-    "files": {
-      "include": "./",
-      "src": "./"
-    }
+    "files": [
+      {
+        "source": "include",
+        "destination": "./"
+      },
+      {
+        "source": "src",
+        "destination": "./"
+      }
+    ]
   },
   "pqrs_osx_xpc": {
     "source": {
@@ -884,9 +1025,12 @@
       "revision": "v6.0.0",
       "expectedCommit": "8c0a56b1579c81758998546863c4f991aacc225f"
     },
-    "files": {
-      "include/pqrs": "include/pqrs"
-    },
+    "files": [
+      {
+        "source": "include/pqrs",
+        "destination": "include/pqrs"
+      }
+    ],
     "dependencies": [
       "pqrs_dispatcher",
       "pqrs_gsl",

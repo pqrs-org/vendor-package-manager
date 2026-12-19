@@ -12,10 +12,12 @@ import type { PackageCatalog } from "../src/vendor.ts";
 
 const initial = "1".repeat(40);
 const resolved = "2".repeat(40);
+const latestPackageExpression =
+  'files.filter((file) => matchesGlob(file, "dist/Example-*.pkg")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: "packages/Example.pkg" }))';
 const release = {
   source: { type: "github", repository: "example/release", revision: "v1.0.0", expectedCommit: initial },
   dependencies: ["branch"],
-  files: { "include/example.hpp": "include/example.hpp" },
+  files: [{ source: "include/example.hpp", destination: "include/example.hpp" }],
 } satisfies PackageCatalog[string];
 const branch = {
   source: { type: "github", repository: "example/branch", revision: initial, expectedCommit: initial },
@@ -151,6 +153,183 @@ test("updates GitHub entries while preserving manually pinned archives", async (
   assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath, "utf8")).archive, archive);
 });
 
+test("resolves the latest versioned file into the catalog when a tag advances", async (t) => {
+  const { catalogPath } = fixture(t);
+  const distTree = "4".repeat(40);
+  const selection = {
+    expression: latestPackageExpression,
+    resolved: [{ source: "dist/Example-1.0.0.pkg", destination: "packages/Example.pkg" }],
+  };
+  fs.writeFileSync(
+    catalogPath,
+    JSON.stringify({ release: { ...standaloneRelease, files: [...standaloneRelease.files, selection] } }),
+  );
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    const pathname = url.pathname;
+    if (pathname === `/repos/example/release/git/trees/${resolved}` && url.searchParams.get("recursive") === "1") {
+      return Response.json({
+        tree: [
+          { path: "dist/Example-9.9.0.pkg", type: "blob", sha: initial },
+          { path: "dist/Example-9.10.0.pkg", type: "blob", sha: initial },
+          { path: "dist/Example-9.11.0.zip", type: "blob", sha: initial },
+          { path: "dist/Other-next.pkg", type: "blob", sha: initial },
+        ],
+      });
+    }
+    if (pathname === `/repos/example/release/git/trees/${resolved}`) {
+      return Response.json({
+        tree: [
+          { path: "include", type: "tree", sha: includeTree },
+          { path: "dist", type: "tree", sha: distTree },
+        ],
+      });
+    }
+    if (pathname === `/repos/example/release/git/trees/${distTree}`) {
+      return Response.json({
+        tree: [
+          { path: "Example-9.9.0.pkg", type: "blob", sha: initial },
+          { path: "Example-9.10.0.pkg", type: "blob", sha: initial },
+          { path: "Example-9.11.0.zip", type: "blob", sha: initial },
+          { path: "Other-next.pkg", type: "blob", sha: initial },
+        ],
+      });
+    }
+    return Response.json(releaseResponses[pathname]);
+  };
+
+  assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 1);
+  const updated = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+  assert.deepEqual(updated.release.files, [
+    ...standaloneRelease.files,
+    { ...selection, resolved: [{ source: "dist/Example-9.10.0.pkg", destination: "packages/Example.pkg" }] },
+  ]);
+  assert.deepEqual(Object.keys(updated.release.files[1]), ["expression", "resolved"]);
+  assert.equal(updated.release.source.revision, "v1.1.0");
+});
+
+test("resolves multiple files without changing the pinned tag", async (t) => {
+  const { catalogPath } = fixture(t);
+  const selection = {
+    expression:
+      'files.filter((file) => file.endsWith(".pkg")).map(source => ({ source, destination: "packages/" + source.split("/").at(-1) }))',
+  };
+  fs.writeFileSync(
+    catalogPath,
+    JSON.stringify({ release: { ...standaloneRelease, files: [...standaloneRelease.files, selection] } }),
+  );
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    const pathname = url.pathname;
+    if (pathname.endsWith("/tags")) {
+      return Response.json([{ name: "v1.0.0", commit: { sha: initial } }]);
+    }
+    if (pathname === `/repos/example/release/git/trees/${initial}`) {
+      assert.equal(url.searchParams.get("recursive"), "1");
+      return Response.json({
+        tree: [
+          { path: "dist/Example-1.0.0.pkg", type: "blob", sha: resolved },
+          { path: "dist/Other-1.0.0.pkg", type: "blob", sha: resolved },
+        ],
+      });
+    }
+    assert.fail(`Unexpected request: ${url}`);
+  };
+
+  assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 1);
+  const updated = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+  assert.equal(updated.release.source.expectedCommit, initial);
+  assert.deepEqual(updated.release.files[1].resolved, [
+    { source: "dist/Example-1.0.0.pkg", destination: "packages/Example-1.0.0.pkg" },
+    { source: "dist/Other-1.0.0.pkg", destination: "packages/Other-1.0.0.pkg" },
+  ]);
+});
+
+test("rechecks the resolved file on every update even when the tag is unchanged", async (t) => {
+  const { catalogPath } = fixture(t);
+  const selection = {
+    expression: latestPackageExpression,
+    resolved: [{ source: "dist/Example-1.0.0.pkg", destination: "packages/Example.pkg" }],
+  };
+  fs.writeFileSync(
+    catalogPath,
+    JSON.stringify({ release: { ...standaloneRelease, files: [...standaloneRelease.files, selection] } }),
+  );
+  const requests: string[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    const pathname = url.pathname;
+    requests.push(pathname);
+    if (pathname.endsWith("/tags")) {
+      return Response.json([{ name: "v1.0.0", commit: { sha: initial } }]);
+    }
+    if (pathname === `/repos/example/release/git/trees/${initial}`) {
+      assert.equal(url.searchParams.get("recursive"), "1");
+      return Response.json({
+        tree: [
+          { path: "dist/Example-1.0.0.pkg", type: "blob", sha: resolved },
+          { path: "dist/Example-1.1.0.pkg", type: "blob", sha: resolved },
+        ],
+      });
+    }
+    assert.fail(`Unexpected request: ${url}`);
+  };
+
+  assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 1);
+  const updated = fs.readFileSync(catalogPath, "utf8");
+  assert.deepEqual(JSON.parse(updated).release.files[1].resolved, [
+    { source: "dist/Example-1.1.0.pkg", destination: "packages/Example.pkg" },
+  ]);
+  assert.equal(await updateCatalogFile(catalogPath, { fetcher }), 0);
+  assert.equal(fs.readFileSync(catalogPath, "utf8"), updated);
+  assert.equal(requests.filter((request) => request === `/repos/example/release/git/trees/${initial}`).length, 2);
+});
+
+test("keeps the catalog intact when the latest version cannot be selected", async (t) => {
+  const { catalogPath } = fixture(t);
+  const original = JSON.stringify({
+    release: {
+      ...standaloneRelease,
+      files: [{ expression: latestPackageExpression }],
+    },
+  });
+  fs.writeFileSync(catalogPath, original);
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === `/repos/example/release/git/trees/${resolved}` && url.searchParams.get("recursive") === "1") {
+      return Response.json({ tree: [{ path: "dist/Other-next.pkg", type: "blob", sha: initial }] });
+    }
+    return Response.json(releaseResponses[url.pathname]);
+  };
+
+  await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), /nonempty array/);
+  assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
+});
+
+test("rejects invalid expression results without replacing the catalog", async (t) => {
+  const { catalogPath } = fixture(t);
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/tags")) {
+      return Response.json([{ name: "v1.0.0", commit: { sha: initial } }]);
+    }
+    assert.equal(url.searchParams.get("recursive"), "1");
+    return Response.json({ tree: [{ path: "dist/Example-1.pkg", type: "blob", sha: resolved }] });
+  };
+  for (const [expression, expected] of [
+    [
+      '[{ source: "dist/not-in-tree.pkg", destination: "packages/Example.pkg" }]',
+      /files expression selected a missing file/,
+    ],
+    ['[{ source: "dist/Example-1.pkg", destination: "../outside.pkg" }]', /Invalid files destination path/],
+  ] as const) {
+    const original = JSON.stringify({ release: { ...standaloneRelease, files: [{ expression }] } });
+    fs.writeFileSync(catalogPath, original);
+    await assert.rejects(updateCatalogFile(catalogPath, { fetcher }), expected);
+    assert.equal(fs.readFileSync(catalogPath, "utf8"), original);
+  }
+});
+
 test("rejects a moved tag and keeps the catalog intact", async (t) => {
   const { catalogPath, original } = fixture(t);
   const fetcher: typeof fetch = async () =>
@@ -212,8 +391,58 @@ test("rejects invalid catalogs before querying GitHub or rewriting them", async 
   const fetcher: typeof fetch = async () => assert.fail("An invalid catalog should not query GitHub");
   for (const [catalog, expected] of [
     [[], /vendor catalog must be an object/],
-    [{ release: { ...standaloneRelease, files: [] } }, /files must be an object/],
-    [{ release: { ...standaloneRelease, files: { include: "../vendor" } } }, /Invalid files destination path/],
+    [{ release: { ...standaloneRelease, files: {} } }, /files must be an array/],
+    [
+      { release: { ...standaloneRelease, files: [{ source: "include", destination: "../vendor" }] } },
+      /Invalid files destination path/,
+    ],
+    [{ release: { ...standaloneRelease, files: "dist" } }, /files must be an array/],
+    [
+      {
+        release: {
+          ...standaloneRelease,
+          source: { type: "archive", url: "https://example.test/archive.tar.gz", sha256: "a".repeat(64) },
+          files: [
+            {
+              expression: latestPackageExpression,
+            },
+          ],
+        },
+      },
+      /files expressions require a GitHub source/,
+    ],
+    [
+      {
+        release: {
+          ...standaloneRelease,
+          files: [{ expression: " " }],
+        },
+      },
+      /Invalid files expression/,
+    ],
+    [
+      {
+        release: {
+          ...standaloneRelease,
+          files: [{ source: "include", expression: "files[0]", destination: "pkg" }],
+        },
+      },
+      /either source or expression/,
+    ],
+    [
+      {
+        release: {
+          ...standaloneRelease,
+          files: [
+            {
+              expression: latestPackageExpression,
+              resolved: [{ source: "../dist/B-1.0.pkg", destination: "pkg" }],
+            },
+          ],
+        },
+      },
+      /Invalid files source path/,
+    ],
     [{ release: { ...standaloneRelease, dependencies: "branch" } }, /Invalid dependencies/],
     [{ release }, /Unknown vendor package: branch/],
     [

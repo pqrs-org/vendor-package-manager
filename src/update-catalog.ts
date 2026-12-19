@@ -11,7 +11,16 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fileMappings, type GitHubSource, parseCatalog, type VendorPackage } from "./catalog.ts";
+import { createContext, runInContext } from "node:vm";
+import {
+  type FileEntry,
+  type FileMapping,
+  fileEntries,
+  type GitHubSource,
+  packageFileMappings,
+  parseCatalog,
+  resolvedFileCopies,
+} from "./catalog.ts";
 import { lockHeldArgument, runLockedScript } from "./lock.ts";
 import { mapInParallel } from "./parallel.ts";
 import type { ProgressReporter } from "./vendor.ts";
@@ -24,6 +33,24 @@ type GitTreeEntry = {
   type: "blob" | "tree" | "commit";
   sha: string;
 };
+
+function naturalCompare(left: string, right: string): number {
+  const a = left.match(/[0-9]+|[^0-9]+/g) ?? [];
+  const b = right.match(/[0-9]+|[^0-9]+/g) ?? [];
+  for (let i = 0; i < Math.min(a.length, b.length); ++i) {
+    const x = a[i];
+    const y = b[i];
+    const bothNumeric = /^[0-9]+$/.test(x) && /^[0-9]+$/.test(y);
+    if (bothNumeric) {
+      const difference = BigInt(x) - BigInt(y);
+      if (difference !== 0n) return difference > 0n ? 1 : -1;
+    } else if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+  }
+  if (a.length !== b.length) return a.length < b.length ? -1 : 1;
+  return left === right ? 0 : left < right ? -1 : 1;
+}
 
 type Options = {
   token?: string;
@@ -91,10 +118,10 @@ export async function updateCatalogFile(
     return { ...source, revision, expectedCommit: commit };
   }
 
-  async function verifySources(source: GitHubSource, files: VendorPackage["files"]) {
+  async function verifySources(source: GitHubSource, mappings: FileMapping[]) {
     const { repository, revision, expectedCommit } = source;
     const endpoint = `/repos/${repository}/git/trees`;
-    const sources = new Set(fileMappings(files).map(([source]) => source));
+    const sources = new Set(mappings.map(([source]) => source));
     const trees = new Map<string, GitTreeEntry[]>();
 
     for (const source of sources) {
@@ -123,6 +150,39 @@ export async function updateCatalogFile(
     }
   }
 
+  async function resolveFileExpressions(source: GitHubSource, entries: FileEntry[]) {
+    const { repository, revision, expectedCommit } = source;
+    const endpoint = `/repos/${repository}/git/trees`;
+    const result = await getJson<{ tree?: GitTreeEntry[]; truncated?: boolean }>(`${endpoint}/${expectedCommit}`, {
+      recursive: "1",
+    });
+    if (!Array.isArray(result.tree) || result.truncated) {
+      throw new Error(`Could not list files in ${repository} at ${revision}`);
+    }
+    const files = Object.freeze(result.tree.filter((item) => item.type === "blob").map((item) => item.path));
+    const available = new Set(files);
+    const resolved: FileEntry[] = [];
+    for (const selection of entries) {
+      if ("source" in selection) {
+        resolved.push(selection);
+        continue;
+      }
+      const context = createContext(
+        { files, matchesGlob: path.matchesGlob, naturalCompare },
+        {
+          codeGeneration: { strings: false, wasm: false },
+        },
+      );
+      const selected: unknown = runInContext(selection.expression, context, { timeout: 1000 });
+      const copies = resolvedFileCopies(selected);
+      if (copies.some(({ source }) => !available.has(source))) {
+        throw new Error(`files expression selected a missing file in ${repository} at ${revision}`);
+      }
+      resolved.push({ expression: selection.expression, resolved: copies });
+    }
+    return resolved;
+  }
+
   const entries = Object.entries(catalog).flatMap(([name, entry]) =>
     entry.source.type === "github" ? [{ name, entry, source: entry.source }] : [],
   );
@@ -134,14 +194,32 @@ export async function updateCatalogFile(
     let detail = "";
     try {
       const updated = await resolveRevision(source);
-      if (updated.revision === source.revision && updated.expectedCommit === source.expectedCommit) {
+      const changed = updated.revision !== source.revision || updated.expectedCommit !== source.expectedCommit;
+      const files = fileEntries(entry.files);
+      const updatedFiles = files.some((file) => "expression" in file)
+        ? await resolveFileExpressions(updated, files)
+        : files;
+      const selectionChanged = updatedFiles.some((file, index) => {
+        const previous = files[index];
+        return (
+          "expression" in file &&
+          "expression" in previous &&
+          JSON.stringify(file.resolved) !== JSON.stringify(previous.resolved)
+        );
+      });
+      if (!changed && !selectionChanged) {
         return undefined;
       }
+      const updatedEntry = {
+        ...entry,
+        source: updated,
+        ...(entry.files !== undefined ? { files: updatedFiles } : {}),
+      };
       if (updated.expectedCommit !== source.expectedCommit) {
-        await verifySources(updated, entry.files);
+        await verifySources(updated, packageFileMappings(updatedEntry));
       }
-      detail = `\n    ${source.revision} -> ${updated.revision}`;
-      return { ...entry, source: updated };
+      detail = changed ? `\n    ${source.revision} -> ${updated.revision}` : "\n    Resolved selected files";
+      return updatedEntry;
     } catch (error) {
       detail = "\n    Check failed";
       throw error;

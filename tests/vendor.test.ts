@@ -67,6 +67,65 @@ test("the catalog shipped with the CLI passes validation", () => {
   const catalogPath = new URL("../vendor-catalog.json", import.meta.url);
   const bundled = parseCatalog(fs.readFileSync(catalogPath, "utf8"));
   assert(Object.keys(bundled).length > 0);
+  for (const entry of Object.values(bundled)) {
+    for (const file of entry.files ?? []) {
+      assert.deepEqual(Object.keys(file), "source" in file ? ["source", "destination"] : ["expression", "resolved"]);
+      if ("resolved" in file) {
+        for (const copy of file.resolved ?? []) {
+          assert.deepEqual(Object.keys(copy), ["source", "destination"]);
+        }
+      }
+    }
+  }
+});
+
+test("installs multiple resolved files at their destinations", async (t) => {
+  const f = fixture(t);
+  const entry = {
+    ...catalog.child,
+    files: [
+      {
+        expression:
+          'files.filter((file) => matchesGlob(file, "dist/*.pkg")).map(source => ({ source, destination: "packages/" + source.split("/").at(-1) }))',
+        resolved: [
+          { source: "dist/Example-9.1.0.pkg", destination: "packages/Example-9.1.0.pkg" },
+          { source: "dist/Other-9.1.0.pkg", destination: "packages/Other-9.1.0.pkg" },
+        ],
+      },
+    ],
+  };
+  const command: Command = (tool, args) => {
+    const result = f.command(tool, args);
+    if (tool === "tar") {
+      const dist = path.join(args[3], "dist");
+      fs.mkdirSync(dist);
+      fs.writeFileSync(path.join(dist, "Example-9.1.0.pkg"), "selected package");
+      fs.writeFileSync(path.join(dist, "Other-9.1.0.pkg"), "other package");
+    }
+    return result;
+  };
+  await refreshVendor({ child: entry }, f.output, ["child"], { ...f, command });
+  assert.equal(fs.readFileSync(path.join(f.output, "packages/Example-9.1.0.pkg"), "utf8"), "selected package");
+  assert.equal(fs.readFileSync(path.join(f.output, "packages/Other-9.1.0.pkg"), "utf8"), "other package");
+  assert.deepEqual(f.calls.filter((args) => args.includes("archive"))[0].slice(-2), [
+    "dist/Example-9.1.0.pkg",
+    "dist/Other-9.1.0.pkg",
+  ]);
+});
+
+test("rejects an unresolved versioned file before fetching", async (t) => {
+  const f = fixture(t);
+  const entry = {
+    ...catalog.child,
+    files: [
+      {
+        expression:
+          'files.filter((file) => matchesGlob(file, "dist/Example-*.pkg")).map(source => ({ source, destination: "packages/Example.pkg" }))',
+      },
+    ],
+  };
+  await assert.rejects(refreshVendor({ child: entry }, f.output, ["child"], f), /Unresolved files expression/);
+  assert.equal(f.calls.length, 0);
 });
 
 test("selects the XDG cache with an absolute path and otherwise uses ~/.cache", () => {
@@ -215,7 +274,7 @@ test("rejects absolute and parent-relative file mappings before fetching", async
 
   for (const [source, destination] of invalid) {
     await assert.rejects(
-      () => refreshVendor({ child: { ...catalog.child, files: { [source]: destination } } }, f.output, ["child"], f),
+      () => refreshVendor({ child: { ...catalog.child, files: [{ source, destination }] } }, f.output, ["child"], f),
       /Invalid files (source|destination) path/,
     );
   }
@@ -223,11 +282,12 @@ test("rejects absolute and parent-relative file mappings before fetching", async
   assert.equal(fs.existsSync(f.output), false);
 });
 
-test("rejects files arrays and non-string destination values before fetching", async (t) => {
+test("rejects invalid files entries before fetching", async (t) => {
   const f = fixture(t);
   for (const [input, expected] of [
-    ['[["include", "./"]]', /files must be an object/],
-    ['{"include": 1}', /Invalid files destination path/],
+    ['{"include": "./"}', /files must be an array/],
+    ['[["include", "./"]]', /Invalid files entry/],
+    ['[{"source":"include","destination":1}]', /Invalid files destination path/],
   ] as const) {
     const entries = { child: { ...catalog.child, files: JSON.parse(input) } };
     await assert.rejects(() => refreshVendor(entries, f.output, ["child"], f), expected);
@@ -235,9 +295,9 @@ test("rejects files arrays and non-string destination values before fetching", a
   assert.equal(f.calls.length, 0);
 });
 
-test("an empty files object verifies the pin without archiving the repository", async (t) => {
+test("an empty files array verifies the pin without archiving the repository", async (t) => {
   const f = fixture(t);
-  const entries = { child: { ...catalog.child, files: {} } };
+  const entries = { child: { ...catalog.child, files: [] } };
   await refreshVendor(entries, f.output, ["child"], f);
   assert(f.calls.some((args) => args.includes("rev-parse")));
   assert(!f.calls.some(([tool, ...args]) => tool === "tar" || args.includes("archive")));
@@ -247,8 +307,8 @@ test("an empty files object verifies the pin without archiving the repository", 
 test("copies into ./ by basename and merges an explicit directory at its exact destination", async (t) => {
   const f = fixture(t);
   const entries: PackageCatalog = {
-    parent: { ...catalog.parent, files: { "./include/": "./" } },
-    child: { ...catalog.child, files: { "include/lib": "include/lib" } },
+    parent: { ...catalog.parent, files: [{ source: "./include/", destination: "./" }] },
+    child: { ...catalog.child, files: [{ source: "include/lib", destination: "include/lib" }] },
   };
   const command: Command = (tool, args) => {
     if (tool === "tar") {
@@ -288,7 +348,7 @@ test("rejects symlinks encountered while merging directories or resolving a dest
   );
   const entries: PackageCatalog = {
     ...catalog,
-    child: { ...catalog.child, files: { include: "include/link/nested" } },
+    child: { ...catalog.child, files: [{ source: "include", destination: "include/link/nested" }] },
   };
   await assert.rejects(
     () => refreshVendor(entries, f.output, ["parent"], { ...f, command }),
@@ -300,7 +360,7 @@ test("rejects symlinks encountered while merging directories or resolving a dest
 test("rejects a source selected through a symlink", async (t) => {
   const f = fixture(t);
   const entries: PackageCatalog = {
-    child: { ...catalog.child, files: { "include/link/child.hpp": "./" } },
+    child: { ...catalog.child, files: [{ source: "include/link/child.hpp", destination: "./" }] },
   };
   const command: Command = (tool, args) => {
     if (tool === "tar") {
@@ -400,7 +460,7 @@ test("leaves unrelated cache staging directories and rejects symlinked cache met
 
 test("refetches a cache entry whose selected files are missing without replacing the vendor on failure", async (t) => {
   const f = fixture(t);
-  const entries = { child: { ...catalog.child, files: { "include/child.hpp": "./" } } };
+  const entries = { child: { ...catalog.child, files: [{ source: "include/child.hpp", destination: "./" }] } };
   await refreshVendor(entries, f.output, ["child"], f);
   const repoCache = path.join(f.cache, "example/child");
   const cacheEntry = path.join(repoCache, fs.readdirSync(repoCache)[0]);

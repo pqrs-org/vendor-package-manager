@@ -7,7 +7,7 @@ A tool that copies locked dependencies from GitHub repositories and release arch
 
 ## Usage
 
-Requires Node.js 22.18 or newer and Git.
+Requires Node.js 26 or newer and Git.
 
 Put `pqrs-vendor-lock.json` in the directory where you run the CLI.
 It contains an array of package names the project uses directly.
@@ -81,16 +81,25 @@ Optional fields:
 - `dependencies` lists package names from this catalog.
   The CLI follows them recursively.
   Omit this field if the package has no dependencies.
-- `files` maps each source file or directory to its destination.
+- `files` is an array of file entries. A fixed entry uses `source` and `destination`.
   - Path mapping rules:
     - Sources are relative to the repository root or the archive root after applying `stripComponents`.
       Destinations are relative to the vendor output directory.
       Absolute paths and `..` path components are rejected.
     - Use `"./"` as the destination to place the source under its original name in the vendor output directory.
       Other destinations specify the exact output path, and directories at the same destination are merged.
-    - An empty object copies no files.
-    - The default is `{"include": "./"}`, which copies the source's `include` directory to `vendor/include/`
+    - An empty array copies no files.
+    - The default is `[{"source": "include", "destination": "./"}]`, which copies the source's `include` directory to `vendor/include/`
       when the output directory is `vendor`.
+- An entry in `files` may use `expression` to select files from a GitHub repository. `make update` evaluates it against the pinned commit's file list.
+  The expression receives `files`, Node.js `path.matchesGlob` as `matchesGlob`, and `naturalCompare`, and must return a nonempty array of `{ source, destination }` pairs.
+  Each source must be a file in the pinned commit, and each destination must be a valid relative path.
+  Use `sort(naturalCompare)` to order digit runs numerically, so `9.10.0` sorts after `9.9.0`.
+  Expressions are executable JavaScript and should only come from a trusted catalog.
+  The updater writes the selected pairs to `resolved`; normal vendor installation only copies those pinned paths.
+  The selection is checked on every `make update`, even when the Git tag has not changed.
+  If the selection has no match, the catalog update fails.
+  Run `make update` before installing a package whose `resolved` has not yet been recorded.
 
 For example, this entry installs a single header under `vendor/include/`.
 
@@ -103,9 +112,42 @@ For example, this entry installs a single header under `vendor/include/`.
       "revision": "v1.3.4",
       "expectedCommit": "faedee673ed065fea802f5b347652737837958bd"
     },
-    "files": {
-      "debug_assert.hpp": "include/debug_assert.hpp"
-    }
+    "files": [
+      {
+        "source": "debug_assert.hpp",
+        "destination": "include/debug_assert.hpp"
+      }
+    ]
+  }
+}
+```
+
+For a versioned package file, preserve its original name while the updater selects the newest file in the pinned revision:
+
+```json
+{
+  "driverkit": {
+    "source": {
+      "type": "github",
+      "repository": "pqrs-org/Karabiner-DriverKit-VirtualHIDDevice",
+      "revision": "v9.1.0",
+      "expectedCommit": "5186a7725a6bc3376557765dc85bff6138b5baef"
+    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "include"
+      },
+      {
+        "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-DriverKit-VirtualHIDDevice-*.pkg\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
+        "resolved": [
+          {
+            "source": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg",
+            "destination": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg"
+          }
+        ]
+      }
+    ]
   }
 }
 ```

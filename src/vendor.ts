@@ -7,10 +7,10 @@ import {
   type ArchiveSource,
   checkArchiveSource,
   type FileMapping,
-  fileMappings,
   type GitHubSource,
   type PackageCatalog,
   packageDependencies,
+  packageFileMappings,
   packageRef,
   repositoryPartPattern,
   type VendorPackage,
@@ -445,7 +445,7 @@ export async function refreshVendor(
       report?.(`    ${name} depends on ${dependencies.join(", ")}`);
     }
   }
-  const packagesToPrepare = selected.map((name) => ({ name, mappings: fileMappings(catalog[name].files) }));
+  const packagesToPrepare = selected.map((name) => ({ name, mappings: packageFileMappings(catalog[name]) }));
   const packageCount = `${selected.length} package${selected.length === 1 ? "" : "s"}`;
 
   const requested = path.resolve(destination);

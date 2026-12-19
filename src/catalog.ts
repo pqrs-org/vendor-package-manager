@@ -17,10 +17,22 @@ export type ArchiveSource = {
 export type VendorPackage = {
   source: GitHubSource | ArchiveSource;
   dependencies?: string[];
-  files?: Record<string, string>;
+  files?: FileEntry[];
 };
 
 export type FileMapping = [source: string, destination: string];
+
+export type FileCopy = {
+  source: string;
+  destination: string;
+};
+
+export type FileEntry =
+  | FileCopy
+  | {
+      expression: string;
+      resolved?: FileCopy[];
+    };
 
 export type PackageCatalog = Record<string, VendorPackage>;
 export const repositoryPartPattern = /^[a-z0-9_-][a-z0-9_.-]*$/i;
@@ -54,15 +66,55 @@ function relativeFilePath(value: unknown, field: "source" | "destination"): stri
   return path.posix.normalize(value).replace(/\/$/, "");
 }
 
-export function fileMappings(value: unknown): FileMapping[] {
-  const files = value === undefined ? { include: "./" } : value;
-  if (!isObject(files)) {
-    throw new Error("files must be an object mapping source paths to destination paths");
+export function resolvedFileCopies(value: unknown): FileCopy[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error("A files expression must resolve to a nonempty array of source and destination pairs");
   }
-  return Object.entries(files).map(([source, destination]) => [
-    relativeFilePath(source, "source"),
-    relativeFilePath(destination, "destination"),
-  ]);
+  return value.map((entry) => {
+    if (!isObject(entry)) {
+      throw new Error("Invalid resolved files entry");
+    }
+    return {
+      source: relativeFilePath(entry.source, "source"),
+      destination: relativeFilePath(entry.destination, "destination"),
+    };
+  });
+}
+
+export function fileEntries(value: unknown): FileEntry[] {
+  if (value === undefined) return [{ source: "include", destination: "." }];
+  if (!Array.isArray(value)) {
+    throw new Error("files must be an array");
+  }
+  return value.map((entry) => {
+    if (!isObject(entry)) {
+      throw new Error("Invalid files entry");
+    }
+    if (entry.source !== undefined) {
+      if (entry.expression !== undefined || entry.resolved !== undefined) {
+        throw new Error("A files entry must have either source or expression");
+      }
+      return {
+        source: relativeFilePath(entry.source, "source"),
+        destination: relativeFilePath(entry.destination, "destination"),
+      };
+    }
+    const expression = entry.expression;
+    if (typeof expression !== "string" || !expression.trim() || entry.destination !== undefined) {
+      throw new Error(`Invalid files expression: ${JSON.stringify(expression)}`);
+    }
+    return { expression, ...(entry.resolved !== undefined ? { resolved: resolvedFileCopies(entry.resolved) } : {}) };
+  });
+}
+
+export function packageFileMappings(entry: VendorPackage): FileMapping[] {
+  return fileEntries(entry.files).flatMap((file): FileMapping[] => {
+    if ("source" in file) return [[file.source, file.destination]];
+    if (!file.resolved) {
+      throw new Error("Unresolved files expression; run make update");
+    }
+    return file.resolved.map(({ source, destination }) => [source, destination]);
+  });
 }
 
 export function packageRef(entry: Record<string, unknown>, name: string): string {
@@ -132,7 +184,9 @@ export function parseCatalog(contents: string): PackageCatalog {
       default:
         throw new Error(`Unknown catalog source type for ${name}`);
     }
-    fileMappings(entry.files);
+    if (fileEntries(entry.files).some((file) => "expression" in file) && entry.source.type !== "github") {
+      throw new Error(`files expressions require a GitHub source for ${name}`);
+    }
     for (const dependency of packageDependencies(entry.dependencies, name)) {
       if (!Object.hasOwn(catalog, dependency)) {
         throw new Error(`Unknown vendor package: ${dependency} (dependency of ${name})`);
