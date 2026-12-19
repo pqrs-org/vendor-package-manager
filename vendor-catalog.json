@@ -697,8 +697,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_hid_device_events_monitor",
-      "revision": "v6.1.0",
-      "expectedCommit": "ebd4c948c5bc710ac3a2ad1706f424da34b3870a"
+      "revision": "v7.0.0",
+      "expectedCommit": "3c34acb6132931e381c93d479633602df9833315"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
