@@ -60,6 +60,14 @@
       {
         "source": "LICENSE.txt",
         "destination": "src/duktape/LICENSE.txt"
+      },
+      {
+        "source": "extras/console",
+        "destination": "src/duktape/extras/console"
+      },
+      {
+        "source": "extras/module-node",
+        "destination": "src/duktape/extras/module-node"
       }
     ]
   },
