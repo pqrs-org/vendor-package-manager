@@ -357,6 +357,29 @@
       "expectedCommit": "fc9eb3b395c850a9faf6d4a2e8d4f2303326856e"
     }
   },
+  "pqrs_duktape": {
+    "source": {
+      "type": "github",
+      "repository": "pqrs-org/cpp-duktape",
+      "revision": "v1.0.0",
+      "expectedCommit": "cc0183668384eb6d064bedd08d364dc81eaeb6fc"
+    },
+    "files": [
+      {
+        "source": "include",
+        "destination": "include"
+      },
+      {
+        "source": "src",
+        "destination": "src"
+      }
+    ],
+    "dependencies": [
+      "duktape",
+      "nlohmann_json",
+      "pqrs_string"
+    ]
+  },
   "pqrs_environment_variable": {
     "source": {
       "type": "github",
