@@ -3,8 +3,8 @@
     "source": {
       "type": "github",
       "repository": "chriskohlhoff/asio",
-      "revision": "asio-1-39-0",
-      "expectedCommit": "190a8d8daf1cc62909b4e0c72ff491ba264ca98e"
+      "revision": "asio-1-40-0",
+      "expectedCommit": "b06b5eaf695e255bf3e3807a5596118615c76da6"
     },
     "files": [
       {
@@ -291,8 +291,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-cf-run_loop_thread",
-      "revision": "v4.0.0",
-      "expectedCommit": "938b89a9cfc9afbc2f4a944abec73a6703db96bd"
+      "revision": "v5.0.0",
+      "expectedCommit": "fe37b2eee5fbd7c46f88e5080f172b2b3eedab4e"
     },
     "dependencies": [
       "pqrs_cf_cf_ptr",
