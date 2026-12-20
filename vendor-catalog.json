@@ -54,20 +54,36 @@
     },
     "files": [
       {
-        "source": "src",
-        "destination": "src/duktape"
+        "source": "src/duk_config.h",
+        "destination": "include/duktape/duk_config.h"
+      },
+      {
+        "source": "src/duktape.h",
+        "destination": "include/duktape/duktape.h"
+      },
+      {
+        "source": "extras/console/duk_console.h",
+        "destination": "include/duktape/duk_console.h"
+      },
+      {
+        "source": "extras/module-node/duk_module_node.h",
+        "destination": "include/duktape/duk_module_node.h"
+      },
+      {
+        "source": "src/duktape.c",
+        "destination": "include/duktape/duktape_impl.inc"
+      },
+      {
+        "source": "extras/console/duk_console.c",
+        "destination": "include/duktape/console_impl.inc"
+      },
+      {
+        "source": "extras/module-node/duk_module_node.c",
+        "destination": "include/duktape/module_node_impl.inc"
       },
       {
         "source": "LICENSE.txt",
-        "destination": "src/duktape/LICENSE.txt"
-      },
-      {
-        "source": "extras/console",
-        "destination": "src/duktape/extras/console"
-      },
-      {
-        "source": "extras/module-node",
-        "destination": "src/duktape/extras/module-node"
+        "destination": "include/duktape/LICENSE.txt"
       }
     ]
   },
