@@ -472,17 +472,17 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-accessibility",
-      "revision": "v5.2.0",
-      "expectedCommit": "5d724c6e31c127c12b7a3ee8d13cf8e8ddf98913"
+      "revision": "v6.0.0",
+      "expectedCommit": "8c6cd90890cd74f3512a58878c48a89242825aad"
     },
     "files": [
       {
         "source": "include",
-        "destination": "./"
+        "destination": "."
       },
       {
         "source": "src",
-        "destination": "./"
+        "destination": "."
       }
     ],
     "dependencies": [
