@@ -384,8 +384,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-environment_variable",
-      "revision": "v2.0.0",
-      "expectedCommit": "c4b03ac8097351602df7503a8681287a975da59a"
+      "revision": "v2.1.0",
+      "expectedCommit": "8a5a1019b3c41a830feeeee0b033ffe801cb23dd"
     },
     "dependencies": [
       "pqrs_string"
@@ -590,8 +590,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-codesign",
-      "revision": "v3.4.0",
-      "expectedCommit": "c29d3aae2aaa56a0ed0150843f7853b562cd0ab2"
+      "revision": "v3.5.0",
+      "expectedCommit": "266e8d835d404b96f17ee596a88f9b4a5b0ce2b7"
     },
     "dependencies": [
       "pqrs_cf_array",
@@ -1011,8 +1011,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v12.2.0",
-      "expectedCommit": "88a7f33faee76806a628650e7f5b71856d801f7e"
+      "revision": "v13.0.0",
+      "expectedCommit": "337831a0df3c48f3d7a65831cc4c5f4ec632959d"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -1105,8 +1105,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v9.0.0",
-      "expectedCommit": "123b89e448bac10751c82f8abbf8d0a578eb2dec"
+      "revision": "v10.0.0",
+      "expectedCommit": "f7612f752d42560cfef9b9eec4e1a0652b65898a"
     },
     "dependencies": [
       "asio",
