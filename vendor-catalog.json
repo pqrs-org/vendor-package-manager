@@ -133,8 +133,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/Karabiner-CoreHID-VirtualHIDDevice",
-      "revision": "v2.1.0",
-      "expectedCommit": "a6cf66f0cf81ea997f87244df3f4908c3be7d6c0"
+      "revision": "v2.2.0",
+      "expectedCommit": "344e0c4c6d821f82346d67502eb5c7b2a1e408ae"
     },
     "files": [
       {
@@ -149,8 +149,8 @@
         "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-CoreHID-VirtualHIDDevice-*.zip\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
         "resolved": [
           {
-            "source": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.1.0.zip",
-            "destination": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.1.0.zip"
+            "source": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.2.0.zip",
+            "destination": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.2.0.zip"
           }
         ]
       }
@@ -169,8 +169,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/Karabiner-DriverKit-VirtualHIDDevice",
-      "revision": "v9.1.0",
-      "expectedCommit": "5186a7725a6bc3376557765dc85bff6138b5baef"
+      "revision": "v9.2.0",
+      "expectedCommit": "d616d2eb2f45abdf2e609e0ae3dbc379a50065d6"
     },
     "files": [
       {
@@ -185,8 +185,8 @@
         "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-DriverKit-VirtualHIDDevice-*.pkg\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
         "resolved": [
           {
-            "source": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg",
-            "destination": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.1.0.pkg"
+            "source": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.2.0.pkg",
+            "destination": "dist/Karabiner-DriverKit-VirtualHIDDevice-9.2.0.pkg"
           }
         ]
       }
@@ -829,8 +829,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_service_monitor",
-      "revision": "v10.0.0",
-      "expectedCommit": "c9e6a0ac70545263e8b03b4f7356f6e384885ae9"
+      "revision": "v11.0.0",
+      "expectedCommit": "c5855b1f89b450b7f084ba3781205f048bd48dad"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
