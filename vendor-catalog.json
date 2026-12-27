@@ -829,8 +829,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_service_monitor",
-      "revision": "v11.1.0",
-      "expectedCommit": "3880db103a14516d7be5edbb55bf86596a7218be"
+      "revision": "v12.0.0",
+      "expectedCommit": "b6dd19ac6296ce6a21dee7596b89ea7fc4ab4581"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
