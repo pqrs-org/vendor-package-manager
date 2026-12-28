@@ -1068,8 +1068,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-spdlog",
-      "revision": "v6.0.0",
-      "expectedCommit": "8c0a56b1579c81758998546863c4f991aacc225f"
+      "revision": "v7.0.0",
+      "expectedCommit": "dffacc6ddb1a1ba7b386defdf397eb99dfc1eb05"
     },
     "files": [
       {
@@ -1080,7 +1080,6 @@
     "dependencies": [
       "pqrs_dispatcher",
       "pqrs_gsl",
-      "pqrs_signal_slot",
       "pqrs_string",
       "spdlog"
     ]
@@ -1105,8 +1104,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v10.0.0",
-      "expectedCommit": "f7612f752d42560cfef9b9eec4e1a0652b65898a"
+      "revision": "v11.0.0",
+      "expectedCommit": "3042d95df9f8a3aaf677c131088db66d12ba20a7"
     },
     "dependencies": [
       "asio",
