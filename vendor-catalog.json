@@ -1024,13 +1024,12 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-process",
-      "revision": "v3.2.0",
-      "expectedCommit": "c09df979437bce46e698dd27976f161ef14ac240"
+      "revision": "v4.0.0",
+      "expectedCommit": "980659f70297f9b2024212117950c7a00318bb1d"
     },
     "dependencies": [
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_gsl"
     ]
   },
   "pqrs_regex": {
