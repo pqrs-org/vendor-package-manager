@@ -1104,14 +1104,13 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v11.0.0",
-      "expectedCommit": "3042d95df9f8a3aaf677c131088db66d12ba20a7"
+      "revision": "v12.0.0",
+      "expectedCommit": "1ea30a4d719e79e474e16c7965c4b55c38994068"
     },
     "dependencies": [
       "asio",
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_gsl"
     ]
   },
   "spdlog": {
