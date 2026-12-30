@@ -133,8 +133,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/Karabiner-CoreHID-VirtualHIDDevice",
-      "revision": "v2.2.0",
-      "expectedCommit": "344e0c4c6d821f82346d67502eb5c7b2a1e408ae"
+      "revision": "v3.0.0",
+      "expectedCommit": "0d5c8f29b5ffe967c5f3c1314955e98a564946ae"
     },
     "files": [
       {
@@ -149,8 +149,8 @@
         "expression": "files.filter((file) => matchesGlob(file, \"dist/Karabiner-CoreHID-VirtualHIDDevice-*.zip\")).sort(naturalCompare).slice(-1).map(source => ({ source, destination: source }))",
         "resolved": [
           {
-            "source": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.2.0.zip",
-            "destination": "dist/Karabiner-CoreHID-VirtualHIDDevice-2.2.0.zip"
+            "source": "dist/Karabiner-CoreHID-VirtualHIDDevice-3.0.0.zip",
+            "destination": "dist/Karabiner-CoreHID-VirtualHIDDevice-3.0.0.zip"
           }
         ]
       }
@@ -159,8 +159,7 @@
       "pqrs_dispatcher",
       "pqrs_gsl",
       "pqrs_hid",
-      "pqrs_osx_xpc",
-      "pqrs_signal_slot"
+      "pqrs_osx_xpc"
     ]
   },
   "karabiner_driverkit_virtual_hid_device": {
