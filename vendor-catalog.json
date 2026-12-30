@@ -156,13 +156,11 @@
       }
     ],
     "dependencies": [
-      "pqrs_cf_bundle",
+      "pqrs_dispatcher",
+      "pqrs_gsl",
       "pqrs_hid",
-      "pqrs_osx_autorelease_pool",
-      "pqrs_osx_process_info",
       "pqrs_osx_xpc",
-      "pqrs_signal_slot",
-      "pqrs_spdlog"
+      "pqrs_signal_slot"
     ]
   },
   "karabiner_driverkit_virtual_hid_device": {
@@ -192,16 +190,12 @@
       }
     ],
     "dependencies": [
-      "gsl",
+      "pqrs_dispatcher",
+      "pqrs_gsl",
       "pqrs_hid",
-      "pqrs_osx_autorelease_pool",
-      "pqrs_osx_iokit_return",
-      "pqrs_osx_iokit_service_monitor",
-      "pqrs_osx_iokit_types",
-      "pqrs_osx_process_info",
       "pqrs_signal_slot",
-      "pqrs_spdlog",
-      "pqrs_unix_domain_stream"
+      "pqrs_unix_domain_stream",
+      "type_safe"
     ]
   },
   "natural_sort": {
@@ -311,9 +305,7 @@
       "expectedCommit": "fe37b2eee5fbd7c46f88e5080f172b2b3eedab4e"
     },
     "dependencies": [
-      "pqrs_cf_cf_ptr",
-      "pqrs_gsl",
-      "pqrs_thread_wait"
+      "pqrs_cf_cf_ptr"
     ]
   },
   "pqrs_cf_set": {
@@ -346,6 +338,7 @@
       "expectedCommit": "3478bd9b4aa40756590c0fda50cc89bbde1e47b0"
     },
     "dependencies": [
+      "pqrs_cf_cf_ptr",
       "pqrs_cf_string"
     ]
   },
@@ -458,22 +451,21 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-local_datagram",
-      "revision": "v11.2.0",
-      "expectedCommit": "2f17e2dc6b58b9a2f62f9005889af23e4ceab9d4"
+      "revision": "v11.3.0",
+      "expectedCommit": "58ad1c5cef09f4f10eb4675addd018668cbb1699"
     },
     "dependencies": [
       "asio",
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_gsl"
     ]
   },
   "pqrs_osx_accessibility": {
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-accessibility",
-      "revision": "v6.0.0",
-      "expectedCommit": "8c6cd90890cd74f3512a58878c48a89242825aad"
+      "revision": "v7.0.0",
+      "expectedCommit": "1bd3a4b931998859a7b1726ef5f970ee90370839"
     },
     "files": [
       {
@@ -488,8 +480,7 @@
     "dependencies": [
       "pqrs_cf_dictionary",
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_gsl"
     ]
   },
   "pqrs_osx_autorelease_pool": {
@@ -607,16 +598,14 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-file_monitor",
-      "revision": "v4.1.0",
-      "expectedCommit": "aa59a1cc25f5866b3c3418058eb5a2e04484d65c"
+      "revision": "v5.0.0",
+      "expectedCommit": "c6808af886f0ffae610fed79ecb0773e2e0729ba"
     },
     "dependencies": [
       "pqrs_cf_array",
       "pqrs_cf_string",
       "pqrs_dispatcher",
-      "pqrs_filesystem",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_filesystem"
     ]
   },
   "pqrs_osx_hitoolbox": {
@@ -740,14 +729,16 @@
       "expectedCommit": "10718d9161970c89eabd272c186c3ea202db8cfe"
     },
     "dependencies": [
+      "gsl",
       "pqrs_cf_run_loop_thread",
       "pqrs_dispatcher",
       "pqrs_gsl",
+      "pqrs_osx_autorelease_pool",
       "pqrs_osx_chrono",
       "pqrs_osx_iokit_hid_device",
       "pqrs_osx_iokit_return",
-      "pqrs_osx_iokit_types",
-      "pqrs_signal_slot"
+      "pqrs_signal_slot",
+      "pqrs_thread_wait"
     ]
   },
   "pqrs_osx_iokit_hid_value": {
@@ -852,7 +843,9 @@
       "expectedCommit": "4b0a3f9503beb5f7154de6761d845055de8918ee"
     },
     "dependencies": [
+      "pqrs_hash",
       "pqrs_hid",
+      "pqrs_json",
       "type_safe"
     ]
   },
@@ -865,7 +858,8 @@
     },
     "dependencies": [
       "nlohmann_json",
-      "pqrs_osx_file_monitor"
+      "pqrs_osx_file_monitor",
+      "pqrs_signal_slot"
     ]
   },
   "pqrs_osx_kern_return": {
@@ -944,16 +938,15 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-session",
-      "revision": "v4.1.0",
-      "expectedCommit": "3f39cc3c6b26257c1e4739ae426e76c1801dbeb4"
+      "revision": "v5.0.0",
+      "expectedCommit": "13a69e29a920ed2e2e760c0d9f6527cf8daf293b"
     },
     "dependencies": [
       "pqrs_cf_boolean",
       "pqrs_cf_cf_ptr",
       "pqrs_cf_number",
       "pqrs_cf_string",
-      "pqrs_dispatcher",
-      "pqrs_signal_slot"
+      "pqrs_dispatcher"
     ]
   },
   "pqrs_osx_system_preferences": {
@@ -979,14 +972,12 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-system_preferences_monitor",
-      "revision": "v2.1.0",
-      "expectedCommit": "123ba73bffaa44cd0f692a287c2628c0e93fb1d1"
+      "revision": "v3.0.0",
+      "expectedCommit": "c8a2d7692b198227cbe83522bc33a6eb506b1dc4"
     },
     "dependencies": [
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_osx_system_preferences",
-      "pqrs_signal_slot"
+      "pqrs_osx_system_preferences"
     ]
   },
   "pqrs_osx_workspace": {
@@ -1011,13 +1002,12 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v13.0.0",
-      "expectedCommit": "337831a0df3c48f3d7a65831cc4c5f4ec632959d"
+      "revision": "v13.1.0",
+      "expectedCommit": "bf86e814874095c8eba0f6d28be7cf9d9dc132ac"
     },
     "dependencies": [
       "pqrs_dispatcher",
-      "pqrs_gsl",
-      "pqrs_signal_slot"
+      "pqrs_gsl"
     ]
   },
   "pqrs_process": {
@@ -1029,7 +1019,7 @@
     },
     "dependencies": [
       "pqrs_dispatcher",
-      "pqrs_gsl"
+      "pqrs_thread_wait"
     ]
   },
   "pqrs_regex": {
