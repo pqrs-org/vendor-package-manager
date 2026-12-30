@@ -644,9 +644,7 @@
     },
     "dependencies": [
       "pqrs_dispatcher",
-      "pqrs_gcd",
-      "pqrs_osx_input_source",
-      "pqrs_signal_slot"
+      "pqrs_osx_input_source"
     ]
   },
   "pqrs_osx_input_source_selector": {
@@ -736,7 +734,6 @@
       "pqrs_osx_chrono",
       "pqrs_osx_iokit_hid_device",
       "pqrs_osx_iokit_return",
-      "pqrs_signal_slot",
       "pqrs_thread_wait"
     ]
   },
@@ -856,6 +853,7 @@
     },
     "dependencies": [
       "nlohmann_json",
+      "pqrs_dispatcher",
       "pqrs_osx_file_monitor"
     ]
   },
