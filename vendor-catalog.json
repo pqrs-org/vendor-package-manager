@@ -853,13 +853,12 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-json_file_monitor",
-      "revision": "v3.1.0",
-      "expectedCommit": "9b3745e0cd53af0de8e6ccbc8993886b951d6ccd"
+      "revision": "v4.0.0",
+      "expectedCommit": "59844543ecf9fff82d9eea5cd8ce22275ddb5ab3"
     },
     "dependencies": [
       "nlohmann_json",
-      "pqrs_osx_file_monitor",
-      "pqrs_signal_slot"
+      "pqrs_osx_file_monitor"
     ]
   },
   "pqrs_osx_kern_return": {
