@@ -781,8 +781,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_power_management",
-      "revision": "v3.1.0",
-      "expectedCommit": "03570cb491f24a29cd1b68546607e4a1b0a7202c"
+      "revision": "v4.0.0",
+      "expectedCommit": "c20908531cb7f9d490ec2620d4155469e7ac3b27"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
@@ -790,7 +790,6 @@
       "pqrs_gsl",
       "pqrs_osx_iokit_return",
       "pqrs_osx_kern_return",
-      "pqrs_signal_slot",
       "pqrs_thread_wait"
     ]
   },
