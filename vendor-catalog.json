@@ -612,12 +612,11 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-hitoolbox",
-      "revision": "v2.1.0",
-      "expectedCommit": "841d0fa71eb3e282c549db9a7689cff57a834461"
+      "revision": "v3.0.0",
+      "expectedCommit": "4d473f1a0ef36506211aaf8692e147df13e74a7b"
     },
     "dependencies": [
-      "pqrs_dispatcher",
-      "pqrs_signal_slot"
+      "pqrs_dispatcher"
     ]
   },
   "pqrs_osx_input_source": {
