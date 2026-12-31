@@ -805,8 +805,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_return",
-      "revision": "v1.4.0",
-      "expectedCommit": "976e3da38d9b5e5b243777551481adc78d07c3dd"
+      "revision": "v1.5.0",
+      "expectedCommit": "d6c76fef7afa5362fea741c8d35405c4a392c015"
     }
   },
   "pqrs_osx_iokit_service_monitor": {
@@ -859,8 +859,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-kern_return",
-      "revision": "v1.2.0",
-      "expectedCommit": "dc875bc22ff3db68dc51a20affc25f7f26683a45"
+      "revision": "v1.3.0",
+      "expectedCommit": "9d7e8f99afb9d8004cdd34f393dbeee84eb1c21e"
     }
   },
   "pqrs_osx_launch_services": {
