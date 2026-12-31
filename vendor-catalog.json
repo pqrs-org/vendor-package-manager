@@ -449,8 +449,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-local_datagram",
-      "revision": "v11.4.0",
-      "expectedCommit": "9c14060110a405908c435ac163ea59529c51f4fb"
+      "revision": "v11.5.0",
+      "expectedCommit": "254a829c066bc481871163a9a609fe37849f9f95"
     },
     "dependencies": [
       "asio",
@@ -462,8 +462,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-accessibility",
-      "revision": "v7.1.0",
-      "expectedCommit": "b74a3143f021175b4aac2aeebb78b91464b1946c"
+      "revision": "v7.2.0",
+      "expectedCommit": "19e4e7dcdbbe1cd351c078056f3c65353b2c8caa"
     },
     "files": [
       {
@@ -596,8 +596,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-file_monitor",
-      "revision": "v5.1.0",
-      "expectedCommit": "91fc6a8af3b053ba50fd200744327a3a96ed8928"
+      "revision": "v5.2.0",
+      "expectedCommit": "f5a043efa160700f245fbcbcfce10ca53c20a9e4"
     },
     "dependencies": [
       "pqrs_cf_array",
@@ -720,8 +720,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_hid_device_events_monitor",
-      "revision": "v8.2.0",
-      "expectedCommit": "f1ddb1071a9ea1ae55940940f8b8a059d48f885f"
+      "revision": "v8.3.0",
+      "expectedCommit": "de219d00b72a2dec2c438a1f1d20a77e4a0b764f"
     },
     "dependencies": [
       "gsl",
@@ -813,8 +813,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-iokit_service_monitor",
-      "revision": "v12.1.0",
-      "expectedCommit": "13882bc0aa7dd61c2a2b829e81324c252ae2b71b"
+      "revision": "v12.2.0",
+      "expectedCommit": "3bb6ecff22d49d6d6b77df2ea5d27a27cae5b021"
     },
     "dependencies": [
       "pqrs_cf_run_loop_thread",
@@ -846,8 +846,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-json_file_monitor",
-      "revision": "v4.0.0",
-      "expectedCommit": "59844543ecf9fff82d9eea5cd8ce22275ddb5ab3"
+      "revision": "v4.2.0",
+      "expectedCommit": "b090046c5f995b7eadcd2cde7f6156fdead62f8d"
     },
     "dependencies": [
       "nlohmann_json",
@@ -995,8 +995,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-osx-xpc",
-      "revision": "v13.2.0",
-      "expectedCommit": "d7371d0c11b59720614329a685854fcf7958552b"
+      "revision": "v13.3.0",
+      "expectedCommit": "013638aad6ef556294d2711133ff9631f1e81fea"
     },
     "dependencies": [
       "pqrs_dispatcher",
@@ -1050,8 +1050,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-spdlog",
-      "revision": "v7.1.0",
-      "expectedCommit": "7d5f5a4c35ac442151ee97d6bee893e94dfa8a94"
+      "revision": "v7.2.0",
+      "expectedCommit": "770db93dfd8273b521e603540d8c225795474423"
     },
     "files": [
       {
@@ -1086,8 +1086,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-unix_domain_stream",
-      "revision": "v12.1.0",
-      "expectedCommit": "b01e037e097a85e0d243ab238624f14f1491a1c3"
+      "revision": "v12.2.0",
+      "expectedCommit": "097214bab845c52e5c29261a45df9acd3f807db3"
     },
     "dependencies": [
       "asio",
