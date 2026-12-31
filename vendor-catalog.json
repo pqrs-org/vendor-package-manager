@@ -288,8 +288,8 @@
     "source": {
       "type": "github",
       "repository": "pqrs-org/cpp-cf-number",
-      "revision": "v2.2.0",
-      "expectedCommit": "036424a9ae74953207c22daf9ccd8bb40b5aa3af"
+      "revision": "v2.3.0",
+      "expectedCommit": "838738a734eafc2535ef2f0f4a4b4205f4fe394f"
     },
     "dependencies": [
       "pqrs_cf_cf_ptr"
